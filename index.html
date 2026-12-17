@@ -338,16 +338,22 @@ function presenter(){
     peer=new Peer(PREFIX+roomId,{debug:1});
     peer.on('open',()=>setStatus('En vivo','ok'));
     peer.on('connection',c=>{
+      const bye=()=>{const x=conns.get(c.peer);if(x&&x.conn===c){conns.delete(c.peer);updRoster();toast(x.name+' salió');try{c.close()}catch(e){}}};
       c.on('data',d=>{
-        if(!d||d.t!=='hello')return;
-        const prev=conns.get(c.peer);conns.set(c.peer,{conn:c,name:clean(d.name)||'Invitado'});
+        if(!d)return;
+        const x=conns.get(c.peer);if(x&&x.conn===c)x.seen=Date.now();
+        if(d.t==='bye'){bye();return}
+        if(d.t!=='hello')return;
+        const prev=conns.get(c.peer);conns.set(c.peer,{conn:c,name:clean(d.name)||'Invitado',seen:Date.now()});
         if(!prev)toast(clean(d.name)+' se unió');
         c.send({t:'color',c:ptrColor});
         if(deckHtml)c.send({t:'deck',html:deckHtml});
         c.send(state());updRoster();
       });
-      const bye=()=>{if(conns.get(c.peer)?.conn===c){conns.delete(c.peer);updRoster()}};
       c.on('close',bye);c.on('error',bye);
+      // closing a tab often never fires 'close' on the other side: watch the WebRTC link itself
+      const pc=c.peerConnection;
+      if(pc)pc.addEventListener('iceconnectionstatechange',()=>{if(['failed','closed'].includes(pc.iceConnectionState))bye()});
     });
     peer.on('disconnected',()=>{setStatus('Reconectando…','warn');setTimeout(()=>{if(!peer.destroyed)peer.reconnect()},1500)});
     peer.on('error',e=>{
@@ -355,9 +361,10 @@ function presenter(){
       else if(['network','server-error','socket-error','socket-closed'].includes(e.type))setStatus('Sin conexión','err');
       else console.warn('peer',e.type,e);
     });
-    // drop attendees whose connection silently died
-    setInterval(()=>{let ch=false;conns.forEach((c,id)=>{if(!c.conn.open){conns.delete(id);ch=true}});if(ch)updRoster()},5000);
   }
+  // drop attendees that stopped sending their heartbeat (every 3 s) or whose link is gone
+  setInterval(()=>{let gone=[];conns.forEach((c,id)=>{if(!c.conn.open||Date.now()-c.seen>15000){conns.delete(id);gone.push(c.name);try{c.conn.close()}catch(e){}}});
+    if(gone.length){updRoster();toast(gone.join(', ')+(gone.length>1?' salieron':' salió'))}},2000);
   renderBar();
 }
 
@@ -426,6 +433,9 @@ function attendee(){
     });
     // heartbeat watchdog: presenter sends state every 2 s
     setInterval(()=>{if(conn&&conn.open&&Date.now()-lastMsg>9000){setStatus('Reconectando…','warn');connect()}},2000);
+    // our own heartbeat, so the presenter notices if this tab disappears
+    setInterval(()=>{if(conn&&conn.open)try{conn.send({t:'ping'})}catch(e){}},3000);
+    addEventListener('pagehide',()=>{try{if(conn&&conn.open)conn.send({t:'bye'})}catch(e){}});
   }
 }
 
