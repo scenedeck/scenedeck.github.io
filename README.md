@@ -13,6 +13,18 @@ A static page (GitHub Pages) for presenting an HTML deck to many people at once.
 5. Everything the presenter does is mirrored for everyone: slide changes (keyboard, buttons, dots),
    clicks, scrolling, language, and the pointer as a glowing circle in the chosen color.
 
+## Host, presenters and access
+- Whoever opens the plain address is the **host** (★). The host controls the room.
+- **Several presentations:** load more than one HTML (or add them later with **+ Add HTML**).
+  They show as tabs; everyone sees the tab the presenter opens.
+- **Request to present:** an attendee clicks **✋ Request to present**; the host gets a card to
+  **Let present** or **Decline**. The new presenter drives the slides and pointer, can add their own
+  HTMLs and remove the ones they added, and can **Stop presenting** at any time.
+- The host can always **Take back control**, or click anyone's name to **Make presenter**,
+  **Stop presenting** or **Remove from room**.
+- **🔒 Approve joins:** when on, each new person waits until the host clicks **Let in** or **Deny**.
+  People who were removed or denied can't rejoin that session from the same browser.
+
 ## How it works
 - No server of its own: browsers connect directly (WebRTC) through [PeerJS](https://peerjs.com).
   The presenter's tab is the host and sends the whole HTML to each attendee as they join.
@@ -33,4 +45,5 @@ A static page (GitHub Pages) for presenting an HTML deck to many people at once.
 - The presenter must keep the page open for the whole session.
 - Some corporate networks block WebRTC without a TURN server; an attendee would then stay on
   "Waiting for presenter…".
-- The HTML runs inside the page: only load presentations you trust.
+- The HTML runs inside the page for everyone: only load, or let people present, content you trust.
+- If the host closes the page the session ends for everyone.

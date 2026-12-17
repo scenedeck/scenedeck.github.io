@@ -16,27 +16,28 @@ button,input{font:inherit;color:inherit}
 #bar{position:fixed;top:0;left:0;right:0;height:56px;display:flex;align-items:center;gap:14px;padding:0 14px;
   background:linear-gradient(180deg,#121c33,#0e1628);border-bottom:1px solid var(--line);z-index:10}
 .grp{display:flex;align-items:center;gap:8px;min-width:0}
+.grp:first-child{flex:none}
+.grp.att{flex:1 1 160px;min-width:140px}
 .lbl{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
 .lbl em{font-style:normal;color:var(--ink);background:rgba(255,255,255,.08);border-radius:9px;padding:1px 7px;margin-left:4px}
 .sep{width:1px;height:28px;background:var(--line);flex:none}
 .chip{display:inline-flex;align-items:center;gap:7px;padding:3px 10px 3px 3px;border-radius:99px;background:rgba(255,255,255,.05);
-  border:1px solid var(--line);white-space:nowrap;flex:none;max-width:200px}
+  border:1px solid var(--line);white-space:nowrap;flex:none;max-width:220px}
 .chip b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
 .chip.me{border-color:rgba(255,255,255,.35)}
+.chip.click{cursor:pointer}.chip.click:hover{background:rgba(255,255,255,.12)}
+.chip .tag{font-size:11px;opacity:.9}
 .av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;flex:none}
 .chip.pres .av{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ptr),0 0 12px var(--ptr)}
-#attList{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;min-width:0;padding:4px 0}
+#attList{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;min-width:0;padding:4px 0;flex:1}
 #attList .none{color:var(--muted);font-style:italic;white-space:nowrap}
-#deckTitle{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
-.grp:first-child{flex:none}
-.grp.att{flex:1 1 160px;min-width:140px}
-#attList{flex:1}
-@media (max-width:1200px){#deckTitle{display:none}}
 .tools{display:flex;align-items:center;gap:8px;flex:none}
 .btn{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer;white-space:nowrap}
 .btn:hover{background:rgba(255,255,255,.12)}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 .btn.pri:hover{filter:brightness(1.1)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:600}
+.btn.on{border-color:var(--acc);background:rgba(236,107,30,.16)}
 .btn.off{opacity:.55}
 .colorpick{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
 .colorpick input{width:22px;height:22px;border:0;background:none;padding:0;cursor:pointer}
@@ -46,67 +47,97 @@ button,input{font:inherit;color:inherit}
 .status.warn::before{background:var(--warn)}
 .status.err::before{background:var(--err)}
 
+/* ---------- deck tabs ---------- */
+#tabs{position:fixed;top:56px;left:0;right:0;height:38px;display:flex;align-items:center;gap:6px;padding:0 12px;
+  background:#0d1528;border-bottom:1px solid var(--line);z-index:9;overflow-x:auto;scrollbar-width:thin}
+.tab{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 6px 0 12px;border-radius:7px;border:1px solid transparent;
+  color:var(--muted);white-space:nowrap;flex:none;max-width:280px;background:none}
+.tab span.t{overflow:hidden;text-overflow:ellipsis}
+.tab .ow{font-size:10.5px;opacity:.7}
+.tab.can{cursor:pointer}.tab.can:hover{background:rgba(255,255,255,.06);color:var(--ink)}
+.tab.act{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);color:var(--ink)}
+.tab.act::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.tab .x{border:0;background:none;color:var(--muted);cursor:pointer;width:20px;height:20px;border-radius:5px;line-height:1}
+.tab .x:hover{background:rgba(255,255,255,.12);color:#fff}
+.tab:not(:has(.x)){padding-right:12px}
+#addTab{flex:none}
+
 /* ---------- stage ---------- */
-#stage{position:fixed;top:56px;left:0;right:0;bottom:0;background:#000}
+#stage{position:fixed;top:94px;left:0;right:0;bottom:0;background:#000}
 #box{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0}
 #deck{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
 #overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #stage.follow #overlay{pointer-events:auto;cursor:default}
-#stage.follow #box{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
 #stage:fullscreen{top:0}
-#wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:16px;background:var(--bg)}
+#wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:16px;background:var(--bg);text-align:center;padding:20px}
 #ptr{position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;
   background:radial-gradient(circle,#fff 0 18%,var(--ptr) 45%,color-mix(in srgb,var(--ptr) 40%,transparent) 75%);
   box-shadow:0 0 10px 2px var(--ptr),0 0 28px 8px color-mix(in srgb,var(--ptr) 55%,transparent);
   opacity:0;transition:transform 70ms linear,opacity .25s;will-change:transform}
 #ptr.on{opacity:1}
-.ripple{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid var(--ptr);
-  box-shadow:0 0 14px var(--ptr);animation:rip .6s ease-out forwards}
+.ripple{position:absolute;border-radius:50%;border:3px solid var(--ptr);box-shadow:0 0 14px var(--ptr);animation:rip .6s ease-out forwards}
 @keyframes rip{from{transform:scale(.6);opacity:1}to{transform:scale(3.2);opacity:0}}
 
-/* ---------- gate ---------- */
-#gate{position:fixed;inset:0;display:grid;place-items:center;padding:20px;
-  background:radial-gradient(900px 500px at 85% -10%,rgba(236,107,30,.18),transparent 60%),radial-gradient(800px 600px at -10% 110%,rgba(0,105,47,.18),transparent 60%),var(--bg);z-index:20}
+/* ---------- host: requests + member menu ---------- */
+#reqs{position:fixed;top:102px;right:14px;display:flex;flex-direction:column;gap:8px;z-index:25;width:300px}
+.req{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:10px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.req p{margin-bottom:10px}.req p b{font-weight:700}
+.req .row{display:flex;gap:8px;justify-content:flex-end}
+#menu{position:fixed;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;min-width:190px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 10px;border-radius:7px;cursor:pointer}
+#menu button:hover{background:rgba(255,255,255,.08)}
+#menu button.danger{color:#ff8a8d}
+
+/* ---------- gate / modal ---------- */
+#gate,#modal,#ended{position:fixed;inset:0;display:grid;place-items:center;padding:20px;z-index:40}
+#gate,#ended{background:radial-gradient(900px 500px at 85% -10%,rgba(236,107,30,.18),transparent 60%),radial-gradient(800px 600px at -10% 110%,rgba(0,105,47,.18),transparent 60%),var(--bg)}
+#modal{background:rgba(5,9,20,.7);backdrop-filter:blur(3px)}
 .card{width:min(460px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
 .card h1{font-size:22px;margin-bottom:4px}
 .card p.sub{color:var(--muted);margin-bottom:20px}
 .field{margin-bottom:16px}
 .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
-.field input[type=text],.field input[type=url]{width:100%;background:#0b1325;border:1px solid var(--line);border-radius:9px;padding:10px 12px;outline:none}
-.field input:focus{border-color:var(--acc)}
-.row{display:flex;gap:10px;align-items:center}
-#drop{border:1.5px dashed rgba(255,255,255,.2);border-radius:12px;padding:20px;text-align:center;cursor:pointer;color:var(--muted);transition:.2s}
-#drop:hover,#drop.over{border-color:var(--acc);color:var(--ink);background:rgba(236,107,30,.06)}
-#drop b{color:var(--ink)}
+.inp{width:100%;background:#0b1325;border:1px solid var(--line);border-radius:9px;padding:10px 12px;outline:none}
+.inp:focus{border-color:var(--acc)}
+.drop{border:1.5px dashed rgba(255,255,255,.2);border-radius:12px;padding:20px;text-align:center;cursor:pointer;color:var(--muted);transition:.2s}
+.drop:hover,.drop.over{border-color:var(--acc);color:var(--ink);background:rgba(236,107,30,.06)}
+.drop b{color:var(--ink)}
+.files{margin-top:8px;font-size:12px;color:var(--muted)}
 .swatches{display:flex;gap:8px;align-items:center}
 .sw{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;box-shadow:0 0 10px var(--c);background:var(--c)}
 .sw.sel{border-color:#fff}
 .err{color:var(--err);font-size:13px;margin-top:-6px;margin-bottom:12px}
 .small{font-size:12px;color:var(--muted)}
 .linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:12px}
-.card .btn.pri{width:100%;padding:11px;font-size:15px}
+.card .btn.pri.wide{width:100%;padding:11px;font-size:15px}
+.card .row{display:flex;gap:10px;justify-content:flex-end}
 
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d2a47;border:1px solid var(--line);padding:9px 16px;border-radius:10px;z-index:30;opacity:0;transition:.25s;pointer-events:none}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d2a47;border:1px solid var(--line);padding:9px 16px;border-radius:10px;z-index:50;opacity:0;transition:.25s;pointer-events:none}
 #toast.on{opacity:1}
-@media (max-width:760px){#deckTitle,.lbl{display:none}.chip b{max-width:80px}}
+@media (max-width:1100px){.colorpick .small{display:none}}
+@media (max-width:760px){.lbl{display:none}.chip b{max-width:80px}}
 </style>
 </head>
 <body>
 
 <header id="bar" hidden>
-  <div class="grp"><span class="lbl">Presenter</span><span id="presWrap"></span></div>
+  <div class="grp"><span class="lbl">Presenting</span><span id="presWrap"></span></div>
   <div class="sep"></div>
-  <div class="grp att"><span class="lbl">Attendees<em id="attCount">0</em></span><div id="attList"></div></div>
-  <span id="deckTitle"></span>
+  <div class="grp att"><span class="lbl">In the room<em id="attCount">0</em></span><div id="attList"></div></div>
   <div class="tools">
-    <span hidden class="presOnly colorpick" title="Pointer color"><input type="color" id="ptrColor"><span class="small">Pointer</span></span>
-    <button hidden class="presOnly btn" id="laserBtn" title="Show or hide your pointer to attendees">Pointer ON</button>
-    <button hidden class="presOnly btn" id="changeDeck">Change HTML</button>
-    <button hidden class="presOnly btn pri" id="copyLink">Copy link</button>
+    <span class="whenPres colorpick" title="Pointer color" hidden><input type="color" id="ptrColor"><span class="small">Pointer</span></span>
+    <button class="whenPres btn" id="laserBtn" title="Show or hide your pointer to everyone" hidden>Pointer ON</button>
+    <button class="btn" id="reqBtn" hidden>✋ Request to present</button>
+    <button class="btn" id="releaseBtn" hidden>Stop presenting</button>
+    <button class="btn" id="takeBtn" hidden title="Stop the current presenter and present yourself">Take back control</button>
+    <button class="whenHost btn" id="lobbyBtn" hidden title="When on, you approve everyone who joins">🔒 Approve joins: OFF</button>
+    <button class="whenHost btn pri" id="copyLink" hidden>Copy link</button>
     <button class="btn" id="fsBtn" title="Full screen">⛶</button>
     <span id="status" class="status">Connecting…</span>
   </div>
 </header>
+
+<nav id="tabs" hidden><span id="tabList" style="display:contents"></span><button class="btn" id="addTab" hidden>+ Add HTML</button></nav>
 
 <main id="stage" hidden>
   <div id="box">
@@ -116,32 +147,51 @@ button,input{font:inherit;color:inherit}
   <div id="wait">Waiting for the presentation…</div>
 </main>
 
+<div id="reqs"></div>
+<div id="menu" hidden></div>
+
 <section id="gate">
-  <!-- presenter -->
-  <form class="card" id="presForm" hidden autocomplete="off">
+  <!-- host -->
+  <form class="card" id="hostForm" hidden autocomplete="off">
     <h1>Present live</h1>
-    <p class="sub">Load your HTML presentation, share the link, and everyone sees what you see: slides and pointer.</p>
-    <div class="field"><label for="pName">Your name</label><input type="text" id="pName" maxlength="30" required></div>
-    <div class="field"><label>Your pointer color</label>
-      <div class="swatches" id="swatches"></div></div>
-    <div class="field"><label>Presentation (.html)</label>
-      <div id="drop"><b>Drop your HTML here</b> or click to choose<div class="small" id="dropInfo" style="margin-top:6px"></div></div>
-      <input type="file" id="file" accept=".html,.htm,text/html" hidden>
-      <div class="small" style="margin-top:8px">or from a link: <input type="url" id="deckUrl" placeholder="https://…/presentation.html" style="margin-top:6px;width:100%;background:#0b1325;border:1px solid var(--line);border-radius:9px;padding:8px 10px;outline:none"></div>
+    <p class="sub">Load one or more HTML presentations, share the link, and everyone sees what you see: slides and pointer. You're the host: you control who presents and who gets in.</p>
+    <div class="field"><label for="hName">Your name</label><input class="inp" type="text" id="hName" maxlength="30" required></div>
+    <div class="field"><label>Your pointer color</label><div class="swatches" id="swatches"></div></div>
+    <div class="field"><label>Presentations (.html)</label>
+      <div class="drop" id="hDrop"><b>Drop your HTML files here</b> or click to choose</div>
+      <div class="files" id="hFiles"></div>
+      <div class="small" style="margin-top:8px">or from a link: <input class="inp" type="url" id="hUrl" placeholder="https://…/presentation.html" style="margin-top:6px;padding:8px 10px"></div>
     </div>
-    <div class="err" id="pErr" hidden></div>
-    <button class="btn pri" type="submit">Start presenting</button>
+    <div class="err" id="hErr" hidden></div>
+    <button class="btn pri wide" type="submit">Start presenting</button>
     <div class="small" style="margin-top:12px;text-align:center">Your link stays the same in this browser. <button type="button" class="linkbtn" id="newRoom">Generate a new link</button></div>
   </form>
   <!-- attendee -->
   <form class="card" id="attForm" hidden autocomplete="off">
     <h1>Join the presentation</h1>
     <p class="sub">Enter your name to join. The presentation will follow along as the presenter moves through it.</p>
-    <div class="field"><label for="aName">Your name</label><input type="text" id="aName" maxlength="30" required></div>
-    <button class="btn pri" type="submit">Join</button>
+    <div class="field"><label for="aName">Your name</label><input class="inp" type="text" id="aName" maxlength="30" required></div>
+    <button class="btn pri wide" type="submit">Join</button>
   </form>
 </section>
 
+<section id="modal" hidden>
+  <form class="card" id="addForm" autocomplete="off">
+    <h1>Add presentations</h1>
+    <p class="sub">They appear as tabs; everyone follows the one you open.</p>
+    <div class="field">
+      <div class="drop" id="mDrop"><b>Drop your HTML files here</b> or click to choose</div>
+      <div class="files" id="mFiles"></div>
+      <div class="small" style="margin-top:8px">or from a link: <input class="inp" type="url" id="mUrl" placeholder="https://…/presentation.html" style="margin-top:6px;padding:8px 10px"></div>
+    </div>
+    <div class="err" id="mErr" hidden></div>
+    <div class="row"><button type="button" class="btn" id="mCancel">Cancel</button><button class="btn pri" type="submit">Add</button></div>
+  </form>
+</section>
+
+<section id="ended" hidden><div class="card"><h1 id="endTitle">Session ended</h1><p class="sub" id="endText" style="margin:8px 0 0"></p></div></section>
+
+<input type="file" id="filePick" accept=".html,.htm,text/html" multiple hidden>
 <div id="toast"></div>
 
 <script>
@@ -150,37 +200,72 @@ button,input{font:inherit;color:inherit}
 const $=s=>document.querySelector(s);
 const qs=new URLSearchParams(location.search);
 const ROOM=(qs.get('room')||'').replace(/[^a-zA-Z0-9]/g,'');
-const PRES=!ROOM;
+const HOST=!ROOM;
 const PREFIX='scenedeck-';
 const COLORS=['#ff3b6b','#ff8a1e','#ffe14d','#2ee67a','#2ec5ff','#8b5cff','#ffffff'];
+const DRIVER=['state','ptr','ptroff','click','key','scroll','color','storage'];
 const store={get:k=>{try{return localStorage.getItem('ld.'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('ld.'+k,v);return true}catch(e){return false}}};
 
 const frame=$('#deck'),stage=$('#stage'),overlay=$('#overlay'),ptr=$('#ptr');
-let peer=null,myName='',ptrColor=store.get('color')||COLORS[0],laser=true;
-let deckHtml=null,deckTitle='',deckReady=false;
-let presName='',roster=[];
+
+/* ---------- shared state ---------- */
+let peer=null,myId='',myName='',myColor=store.get('color')||COLORS[0],laser=true;
+let host={id:'',name:''},presenterId='',roster=[],lobbyOn=false;
+const decks=new Map();let deckOrder=[],activeId=null,loadedId=null,deckReady=false;
+let token=store.get('token');if(!token){token=rid();store.set('token',token)}
+const amP=()=>!!presenterId&&presenterId===myId;
 
 /* ---------- utils ---------- */
+function rid(){const a='abcdefghijkmnpqrstuvwxyz23456789';let s='';crypto.getRandomValues(new Uint8Array(10)).forEach(x=>s+=a[x%a.length]);return s}
 const clean=s=>String(s||'').replace(/\s+/g,' ').trim().slice(0,30);
-const rid=()=>{const a='abcdefghijkmnpqrstuvwxyz23456789';let s='';const r=crypto.getRandomValues(new Uint8Array(10));r.forEach(x=>s+=a[x%a.length]);return s};
+const cleanT=s=>String(s||'').replace(/\s+/g,' ').trim().slice(0,80);
 function hue(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h}
 function initials(n){return n.split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?'}
 function setStatus(t,c){const s=$('#status');s.textContent=t;s.className='status '+(c||'')}
-let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2200)}
-function setPtrColor(c){ptrColor=c;document.documentElement.style.setProperty('--ptr',c)}
-function titleOf(html){const m=html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);const d=document.createElement('textarea');d.innerHTML=m?m[1].trim():'';return d.value}
-function chip(name,{pres=false,me=false}={}){
-  const el=document.createElement('span');el.className='chip'+(pres?' pres':'')+(me?' me':'');
+let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2600)}
+function setPtrColor(c){document.documentElement.style.setProperty('--ptr',c)}
+function titleOf(html,fallback){const m=html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);const d=document.createElement('textarea');d.innerHTML=m?m[1].trim():'';return cleanT(d.value)||cleanT(fallback)||'Presentation'}
+const nameOf=id=>id===host.id?host.name:(roster.find(a=>a.id===id)||{}).name||'—';
+function chip(name,{pres=false,me=false,isHost=false,hand=false,onClick=null}={}){
+  const el=document.createElement('span');el.className='chip'+(pres?' pres':'')+(me?' me':'')+(onClick?' click':'');
   const av=document.createElement('span');av.className='av';av.textContent=initials(name);av.style.background=`hsl(${hue(name)} 55% 42%)`;
-  const b=document.createElement('b');b.textContent=name+(me?' (you)':'');el.title=name;el.append(av,b);return el}
+  const b=document.createElement('b');b.textContent=name+(me?' (you)':'');el.title=name+(isHost?' · host':'');el.append(av,b);
+  if(isHost){const t=document.createElement('span');t.className='tag';t.textContent='★';t.title='Host';el.append(t)}
+  if(hand){const t=document.createElement('span');t.className='tag';t.textContent='✋';t.title='Wants to present';el.append(t)}
+  if(onClick)el.onclick=e=>{e.stopPropagation();onClick(el)};
+  return el}
 
+/* ---------- top bar + tabs ---------- */
 function renderBar(){
-  $('#presWrap').replaceChildren(chip(presName||'—',{pres:true,me:PRES}));
+  $('#presWrap').replaceChildren(chip(presenterId?nameOf(presenterId):'—',{pres:true,me:amP(),isHost:presenterId===host.id}));
   const list=$('#attList');list.innerHTML='';
-  if(!roster.length){const n=document.createElement('span');n.className='none';n.textContent=PRES?'No one has joined yet':'—';list.append(n)}
-  roster.forEach(a=>list.append(chip(a.name,{me:!PRES&&peer&&a.id===peer.id})));
-  $('#attCount').textContent=roster.length;
-  $('#deckTitle').textContent=deckTitle;
+  const people=[];
+  if(host.id&&presenterId!==host.id)people.push({id:host.id,name:host.name,isHost:true});
+  roster.forEach(a=>{if(a.id!==presenterId)people.push(a)});
+  if(!people.length){const n=document.createElement('span');n.className='none';n.textContent='No one else yet';list.append(n)}
+  people.forEach(a=>list.append(chip(a.name,{me:a.id===myId,isHost:!!a.isHost,hand:!!a.req,onClick:HOST&&!a.isHost?el=>openMenu(a.id,el):null})));
+  $('#attCount').textContent=roster.length+1;
+  document.querySelectorAll('.whenPres').forEach(e=>e.hidden=!amP());
+  document.querySelectorAll('.whenHost').forEach(e=>e.hidden=!HOST);
+  const meA=roster.find(a=>a.id===myId);
+  $('#reqBtn').hidden=HOST||amP()||!meA;
+  $('#reqBtn').textContent=meA&&meA.req?'Cancel request':'✋ Request to present';
+  $('#reqBtn').classList.toggle('on',!!(meA&&meA.req));
+  $('#releaseBtn').hidden=HOST||!amP();
+  $('#takeBtn').hidden=!HOST||amP();
+  $('#lobbyBtn').textContent='🔒 Approve joins: '+(lobbyOn?'ON':'OFF');$('#lobbyBtn').classList.toggle('on',lobbyOn);
+}
+function renderTabs(){
+  const list=$('#tabList');list.innerHTML='';
+  deckOrder.forEach(id=>{const d=decks.get(id);if(!d)return;
+    const t=document.createElement('span');if(amP()){t.setAttribute('role','button');t.tabIndex=0}t.className='tab'+(id===activeId?' act':'')+(amP()?' can':'');t.title=d.title+' · added by '+(d.ownerName||'—');
+    const s=document.createElement('span');s.className='t';s.textContent=d.title;t.append(s);
+    if(d.owner&&d.owner!==host.id){const o=document.createElement('span');o.className='ow';o.textContent=initials(d.ownerName||'');t.append(o)}
+    if(amP())t.onclick=()=>chooseDeck(id);
+    if(HOST||(amP()&&d.owner===myId)){const x=document.createElement('button');x.type='button';x.className='x';x.textContent='×';x.title='Remove';
+      x.onclick=e=>{e.stopPropagation();removeDeckReq(id)};t.append(x)}
+    list.append(t)});
+  $('#addTab').hidden=!amP();
 }
 
 /* ---------- deck: introspection inside the iframe ---------- */
@@ -201,8 +286,7 @@ function press(key,code){
   const d=doc(),w=win();if(!d)return;
   const t=(d.activeElement&&d.activeElement!==d.documentElement)?d.activeElement:d.body;
   const init={key,code:code||key,keyCode:KC[key]||0,which:KC[key]||0,bubbles:true,cancelable:true,view:w};
-  t.dispatchEvent(new w.KeyboardEvent('keydown',init));
-  t.dispatchEvent(new w.KeyboardEvent('keyup',init));
+  t.dispatchEvent(new w.KeyboardEvent('keydown',init));t.dispatchEvent(new w.KeyboardEvent('keyup',init));
 }
 function gotoIndex(target){
   for(let k=0;k<300;k++){
@@ -225,11 +309,21 @@ function scrollState(){const d=doc();if(!d)return null;const s=d.scrollingElemen
   return{sx:mx>0?s.scrollLeft/mx:0,sy:my>0?s.scrollTop/my:0}}
 function applyScroll(st){const d=doc();if(!d||!st)return;const s=d.scrollingElement||d.documentElement;
   s.scrollLeft=st.sx*(s.scrollWidth-s.clientWidth);s.scrollTop=st.sy*(s.scrollHeight-s.clientHeight)}
+/* the deck's own saved settings (language, theme…) live in this origin's localStorage */
+function storageSnap(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('ld.'))o[k]=localStorage.getItem(k)}}catch(e){}return o}
+function writeStorage(s){if(s&&typeof s==='object')try{Object.keys(s).forEach(k=>{if(!k.startsWith('ld.')&&typeof s[k]==='string')localStorage.setItem(k,s[k])})}catch(e){}}
 
-/* Attendees render the deck at the presenter's exact viewport size and scale it to fit,
-   so the layout is identical and the pointer is a plain fraction of that viewport:
-   purely a visual marker, never tied to (or moved by) the elements under it. */
-let boxK=1;
+/* Followers render the deck at the presenter's exact viewport size and scale it to fit,
+   so the layout is identical and the pointer is a plain fraction of that viewport. */
+let boxK=1,vw=0,vh=0;
+function fit(){
+  const box=$('#box');
+  if(amP()||!vw||!vh){box.style.cssText='';boxK=1;return}
+  const W=stage.clientWidth,H=stage.clientHeight,k=Math.min(W/vw,H/vh);boxK=k;
+  box.style.width=vw+'px';box.style.height=vh+'px';
+  box.style.transform=`translate(${(W-vw*k)/2}px,${(H-vh*k)/2}px) scale(${k})`;
+}
+addEventListener('resize',fit);document.addEventListener('fullscreenchange',fit);
 function ptrMsg(e){const w=win();return{t:'ptr',nx:e.clientX/w.innerWidth,ny:e.clientY/w.innerHeight}}
 function ptrXY(m){return[m.nx*frame.clientWidth,m.ny*frame.clientHeight]}
 function showPtr(m){const[x,y]=ptrXY(m);ptr.style.transform=`translate(${x}px,${y}px) scale(${1/boxK})`;ptr.classList.add('on')}
@@ -237,10 +331,7 @@ function hidePtr(){ptr.classList.remove('on')}
 function ripple(m){const[x,y]=ptrXY(m);const r=document.createElement('div');r.className='ripple';const z=22/boxK;
   Object.assign(r.style,{left:x+'px',top:y+'px',width:z+'px',height:z+'px',margin:(-z/2)+'px 0 0 '+(-z/2)+'px',borderWidth:(3/boxK)+'px'});
   overlay.append(r);setTimeout(()=>r.remove(),650)}
-/* the deck's own saved settings (language, theme…) live in this origin's localStorage */
-function storageSnap(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('ld.'))o[k]=localStorage.getItem(k)}}catch(e){}return o}
 
-let onDeckLoad=()=>{};
 /* Inside an about:srcdoc frame, history.replaceState('#3') throws a SecurityError and
    breaks decks that keep the slide number in the URL. Run before any deck script. */
 const SHIM='<script>(function(){var h=history;["replaceState","pushState"].forEach(function(k){var o=h[k];h[k]=function(){try{return o.apply(h,arguments)}catch(e){}}})})();<\/script>';
@@ -249,115 +340,279 @@ function withShim(html){
   if(/<html[^>]*>/i.test(html))return html.replace(/<html[^>]*>/i,m=>m+SHIM);
   return SHIM+html;
 }
-function loadDeck(html){
-  deckHtml=html;deckTitle=titleOf(html);deckReady=false;
-  $('#wait').hidden=true;hidePtr();
-  frame.onload=()=>{deckReady=true;onDeckLoad()};
-  frame.srcdoc=withShim(html);renderBar();
+function waitMsg(t){const w=$('#wait');if(t==null){w.hidden=true}else{w.textContent=t;w.hidden=false}}
+function syncDeck(){
+  if(!activeId||!decks.has(activeId)){if(loadedId!==null){loadedId=null;deckReady=false;frame.srcdoc=''}
+    if(!$('#ended').hidden)return;waitMsg(amP()?'No presentation yet. Click “+ Add HTML” to load one.':'No presentation yet.');return}
+  const d=decks.get(activeId);if(activeId===loadedId||!d.html)return;
+  loadedId=activeId;deckReady=false;waitMsg(null);hidePtr();
+  frame.onload=()=>{deckReady=true;hookDeck();if(!amP())followAfterLoad();else{lastIdx=null;try{win().focus()}catch(e){}}};
+  frame.srcdoc=withShim(d.html);
 }
 
-/* ======================================================= PRESENTER */
-function presenter(){
-  const conns=new Map();let lastIdx=null,roomId=store.get('room');
-  if(!roomId){roomId=rid();store.set('room',roomId)}
-  const link=()=>location.origin+location.pathname+'?room='+roomId;
+/* ---------- driving (whoever presents) ---------- */
+function drive(m){
+  if(!amP())return;
+  if(HOST){if(m.t==='state')lastState=m;if(m.t==='color')curColor=m.c;broadcast(m)}
+  else if(conn&&conn.open)try{conn.send(m)}catch(e){}
+}
+function stateMsg(){const s=getIndex(),w=win(),d=doc();
+  return{t:'state',d:loadedId,i:s.i,rv:s.rv,sc:scrollState(),vw:w?w.innerWidth:0,vh:w?w.innerHeight:0,lg:d&&d.documentElement?d.documentElement.lang:''}}
+function hookDeck(){
+  const d=doc();if(!d)return;
+  let q=null,raf=0;
+  d.addEventListener('mousemove',e=>{if(!amP()||!laser)return;q=e;if(!raf)raf=requestAnimationFrame(()=>{raf=0;const m=ptrMsg(q);showPtr(m);drive(m)})},true);
+  d.documentElement.addEventListener('mouseleave',()=>{if(!amP())return;hidePtr();drive({t:'ptroff'})});
+  d.addEventListener('click',e=>{if(!e.isTrusted||!amP())return;const m=ptrMsg(e);m.t='click';m.p=pathOf(e.target);drive(m);if(laser)ripple(m)},true);
+  d.addEventListener('keydown',e=>{if(e.isTrusted&&amP())drive({t:'key',key:e.key,code:e.code})},true);
+  let st=0;d.addEventListener('scroll',()=>{if(!amP()||st)return;st=setTimeout(()=>{st=0;drive({t:'scroll',sc:scrollState()})},80)},true);
+}
+let lastIdx=null,lastStore='';
+setInterval(()=>{if(!amP()||!deckReady)return;const m=stateMsg();const k=JSON.stringify([m.d,m.i,m.rv,m.vw,m.vh,m.lg]);if(k!==lastIdx){lastIdx=k;drive(m)}},200);
+setInterval(()=>{if(amP()&&deckReady)drive(stateMsg())},2000);
+setInterval(()=>{if(!amP())return;const s=JSON.stringify(storageSnap());if(s!==lastStore){lastStore=s;drive({t:'storage',s:JSON.parse(s)})}},1000);
+// keys pressed while focus is on the bar still drive the deck; followers can't move their copy
+addEventListener('keydown',e=>{
+  if(e.target.closest('input,textarea')||!$('#modal').hidden)return;
+  if(!amP()){if(!$('#bar').hidden)e.preventDefault();return}
+  if(!deckReady)return;
+  if(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','PageDown','PageUp','Home','End',' '].includes(e.key)){
+    e.preventDefault();press(e.key,e.code);drive({t:'key',key:e.key,code:e.code});try{win().focus()}catch(x){}}
+});
+overlay.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
 
-  // --- gate
-  $('#presForm').hidden=false;
-  $('#pName').value=store.get('name')||'';
+/* ---------- following (everyone else) ---------- */
+let target=null,lgMiss=0,lastReload=0;
+function applyState(){
+  if(!target||amP())return;
+  if(target.vw&&target.vh&&(target.vw!==vw||target.vh!==vh)){vw=target.vw;vh=target.vh;fit()}
+  if(!deckReady||target.d!==loadedId)return;
+  const w=win();
+  if(target.rv&&w.Reveal){try{const r=target.rv;w.Reveal.slide(r.h,r.v,r.f)}catch(e){}}
+  else if(target.i>=0)gotoIndex(target.i);
+  if(target.sc)applyScroll(target.sc);
+}
+function langCheck(){
+  if(!target||!deckReady||amP()||target.d!==loadedId)return;
+  const d=doc();
+  if(target.lg&&d&&d.documentElement&&d.documentElement.lang!==target.lg){
+    if(++lgMiss>=3&&Date.now()-lastReload>10000){lgMiss=0;lastReload=Date.now();loadedId=null;syncDeck()}
+  }else lgMiss=0;
+}
+function followAfterLoad(){let n=0;const t=setInterval(()=>{applyState();if(++n>25||(target&&getIndex().i===target.i))clearInterval(t)},120)}
+function onDriver(m){
+  if(amP())return;
+  switch(m.t){
+    case 'state':target=m;applyState();langCheck();break;
+    case 'ptr':if(deckReady)showPtr(m);break;
+    case 'ptroff':hidePtr();break;
+    case 'click':if(!deckReady)break;{const el=find(m.p),w=win();
+      if(el)el.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true,view:w}));ripple(m);showPtr(m)}break;
+    case 'key':if(deckReady&&getIndex().i<0)press(m.key,m.code);break;
+    case 'scroll':if(deckReady)applyScroll(m.sc);break;
+    case 'color':if(/^#[0-9a-f]{6}$/i.test(m.c))setPtrColor(m.c);break;
+    case 'storage':writeStorage(m.s);break;
+  }
+}
+
+/* ---------- roles ---------- */
+let wasP=null;
+function applyRoster(m){
+  host=m.host;presenterId=m.presenter;lobbyOn=!!m.lobby;
+  roster=(m.list||[]).map(a=>({id:a.id,name:clean(a.name),req:!!a.req}));
+  const now=amP();
+  if(wasP!==null&&now!==wasP){
+    hidePtr();
+    if(now){setPtrColor(myColor);$('#ptrColor').value=myColor;lastIdx=null;lastStore='';drive({t:'color',c:myColor});toast('You are presenting now');try{win().focus()}catch(e){}}
+    else toast(nameOf(presenterId)+' is presenting');
+  }else if(wasP!==null&&!now&&m.prevPresenter!==presenterId&&m.prevPresenter)toast(nameOf(presenterId)+' is presenting');
+  wasP=now;
+  stage.classList.toggle('follow',!now);fit();
+  renderBar();renderTabs();syncDeck();
+}
+function applyDecks(m){
+  const ids=new Set();
+  (m.list||[]).forEach(x=>{ids.add(x.id);const d=decks.get(x.id)||{};decks.set(x.id,Object.assign(d,{id:x.id,title:cleanT(x.title),owner:x.owner,ownerName:clean(x.ownerName)}))});
+  [...decks.keys()].forEach(id=>{if(!ids.has(id))decks.delete(id)});
+  deckOrder=(m.list||[]).map(x=>x.id);
+  if(m.active!==activeId)target=null;
+  activeId=m.active||null;renderTabs();syncDeck();
+}
+
+/* ---------- adding presentations ---------- */
+const readFile=f=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsText(f)});
+async function fromUrl(url){const r=await fetch(url);if(!r.ok)throw 0;return{html:await r.text(),name:url.split('/').pop()}}
+function dropZone(zone,listEl,bucket){
+  const show=()=>{listEl.textContent=bucket.length?bucket.map(x=>'✓ '+x.name).join('   '):''};
+  zone.onclick=()=>{const p=$('#filePick');p.onchange=async()=>{for(const f of p.files)bucket.push({name:f.name,html:await readFile(f)});p.value='';show()};p.click()};
+  zone.ondragover=e=>{e.preventDefault();zone.classList.add('over')};
+  zone.ondragleave=()=>zone.classList.remove('over');
+  zone.ondrop=async e=>{e.preventDefault();zone.classList.remove('over');for(const f of e.dataTransfer.files)if(/\.html?$/i.test(f.name)||f.type==='text/html')bucket.push({name:f.name,html:await readFile(f)});show()};
+  return show;
+}
+let mBucket=[];const mShow=dropZone($('#mDrop'),$('#mFiles'),mBucket);
+$('#addTab').onclick=()=>{mBucket.length=0;mShow();$('#mUrl').value='';$('#mErr').hidden=true;$('#modal').hidden=false};
+$('#mCancel').onclick=()=>$('#modal').hidden=true;
+$('#addForm').onsubmit=async e=>{
+  e.preventDefault();const err=$('#mErr');err.hidden=true;
+  const url=$('#mUrl').value.trim();
+  if(url){try{mBucket.push(await fromUrl(url))}catch(x){err.textContent='Could not download that link (it must allow CORS). Upload the file instead.';err.hidden=false;return}}
+  if(!mBucket.length){err.textContent='Choose at least one HTML file.';err.hidden=false;return}
+  mBucket.forEach(x=>addDeckReq(titleOf(x.html,x.name.replace(/\.html?$/i,'')),x.html));
+  $('#modal').hidden=true;
+};
+function addDeckReq(title,html){if(HOST)addDeck(title,html,myId,myName);else if(conn&&conn.open)conn.send({t:'adddeck',title,html})}
+function chooseDeck(id){if(id===activeId)return;if(HOST){activeId=id;target=null;pushDecks()}else if(conn&&conn.open)conn.send({t:'setactive',id})}
+function removeDeckReq(id){if(HOST)removeDeck(id);else if(conn&&conn.open)conn.send({t:'removedeck',id})}
+
+/* ---------- shared controls ---------- */
+$('#ptrColor').oninput=e=>{myColor=e.target.value;store.set('color',myColor);setPtrColor(myColor);drive({t:'color',c:myColor})};
+$('#laserBtn').onclick=e=>{laser=!laser;e.target.textContent='Pointer '+(laser?'ON':'OFF');e.target.classList.toggle('off',!laser);if(!laser){hidePtr();drive({t:'ptroff'})}};
+$('#fsBtn').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else stage.requestFullscreen?.()};
+document.addEventListener('click',()=>$('#menu').hidden=true);
+function endSession(title,text){$('#endTitle').textContent=title;$('#endText').textContent=text;$('#ended').hidden=false;try{peer&&peer.destroy()}catch(e){}}
+
+/* ======================================================= HOST */
+let conns=null,curColor=myColor,lastState=null;
+function broadcast(m,except){if(!conns)return;conns.forEach((c,id)=>{if(c.ok&&id!==except&&c.conn.open)try{c.conn.send(m)}catch(e){}})}
+function sendTo(id,m){const c=conns&&conns.get(id);if(c&&c.conn.open)try{c.conn.send(m)}catch(e){}}
+function rosterMsg(prev){return{t:'roster',host:{id:myId,name:myName},presenter:presenterId,prevPresenter:prev,lobby:lobbyOn,
+  list:[...conns.entries()].filter(([,c])=>c.ok).map(([id,c])=>({id,name:c.name,req:!!c.req}))}}
+function pushRoster(prev){const m=rosterMsg(prev);applyRoster(m);broadcast(m);renderReqs()}
+function decksMsg(){return{t:'decks',list:deckOrder.map(id=>{const d=decks.get(id);return{id,title:d.title,owner:d.owner,ownerName:d.ownerName}}),active:activeId}}
+function pushDecks(){broadcast(decksMsg());renderTabs();syncDeck();saveDecks()}
+function saveDecks(){if(!store.set('decks',JSON.stringify(deckOrder.map(id=>{const d=decks.get(id);return{title:d.title,html:d.html}}))))store.set('decks','[]')}
+function addDeck(title,html,owner,ownerName){
+  const id=rid().slice(0,6);decks.set(id,{id,title:cleanT(title),html,owner,ownerName});deckOrder.push(id);
+  broadcast({t:'deckhtml',id,html});activeId=id;target=null;pushDecks();
+}
+function removeDeck(id){
+  if(!decks.has(id))return;decks.delete(id);deckOrder=deckOrder.filter(x=>x!==id);
+  if(activeId===id){activeId=deckOrder[deckOrder.length-1]||null;target=null}
+  pushDecks();
+}
+function setPresenter(id){
+  const prev=presenterId;if(id===prev)return;presenterId=id;
+  const c=conns.get(id);if(c)c.req=false;
+  if(prev&&prev!==myId)sendTo(prev,{t:'toast',text:'The host took back control'});
+  hidePtr();lastState=null;pushRoster(prev);
+}
+function admit(id){
+  const c=conns.get(id);if(!c)return;c.ok=true;c.joinReq=false;approved.add(c.token);
+  c.conn.send({t:'welcome'});
+  c.conn.send({t:'storage',s:storageSnap()});
+  c.conn.send({t:'color',c:presenterId===myId?myColor:curColor});
+  deckOrder.forEach(did=>{const d=decks.get(did);if(d&&d.html)c.conn.send({t:'deckhtml',id:did,html:d.html})});
+  c.conn.send(decksMsg());
+  pushRoster();
+  if(presenterId===myId&&deckReady)c.conn.send(stateMsg());else if(lastState)c.conn.send(lastState);
+  toast(c.name+' joined');
+}
+function drop(id,quiet){
+  const c=conns.get(id);if(!c)return;conns.delete(id);try{c.conn.close()}catch(e){}
+  if(c.ok&&!quiet)toast(c.name+' left');
+  if(presenterId===id)setPresenter(myId);else pushRoster();
+}
+function kick(id){const c=conns.get(id);if(!c)return;blocked.add(c.token);sendTo(id,{t:'kicked'});setTimeout(()=>drop(id,true),300);toast(c.name+' was removed')}
+const approved=new Set(),blocked=new Set();
+
+function renderReqs(){
+  const box=$('#reqs');box.innerHTML='';if(!HOST||!conns)return;
+  conns.forEach((c,id)=>{
+    if(!c.joinReq&&!(c.ok&&c.req))return;
+    const card=document.createElement('div');card.className='req';
+    const p=document.createElement('p');const b=document.createElement('b');b.textContent=c.name;p.append(b,document.createTextNode(c.joinReq?' wants to join':' wants to present'));
+    const row=document.createElement('div');row.className='row';
+    const no=document.createElement('button');no.className='btn';no.textContent=c.joinReq?'Deny':'Decline';
+    const yes=document.createElement('button');yes.className='btn ok';yes.textContent=c.joinReq?'Let in':'Let present';
+    if(c.joinReq){yes.onclick=()=>admit(id);no.onclick=()=>{blocked.add(c.token);sendTo(id,{t:'denied'});setTimeout(()=>drop(id,true),300);c.joinReq=false;renderReqs()}}
+    else{yes.onclick=()=>setPresenter(id);no.onclick=()=>{c.req=false;sendTo(id,{t:'toast',text:'The host declined your request to present'});pushRoster()}}
+    row.append(no,yes);card.append(p,row);box.append(card);
+  });
+}
+function openMenu(id,el){
+  const c=conns.get(id);if(!c)return;const m=$('#menu');m.innerHTML='';
+  const add=(txt,fn,cls)=>{const b=document.createElement('button');b.textContent=txt;if(cls)b.className=cls;b.onclick=e=>{e.stopPropagation();m.hidden=true;fn()};m.append(b)};
+  if(presenterId===id)add('Stop presenting',()=>setPresenter(myId));else add('Make presenter',()=>setPresenter(id));
+  add('Remove from room',()=>kick(id),'danger');
+  const r=el.getBoundingClientRect();m.style.left=Math.min(r.left,innerWidth-210)+'px';m.style.top=(r.bottom+6)+'px';m.hidden=false;
+}
+
+function hostMain(){
+  conns=new Map();
+  let roomId=store.get('room');if(!roomId){roomId=rid();store.set('room',roomId)}
+  const link=()=>location.origin+location.pathname+'?room='+roomId;
+  $('#hostForm').hidden=false;$('#hName').value=store.get('name')||'';
+
   const sw=$('#swatches');
   COLORS.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='sw';b.style.setProperty('--c',c);b.title=c;
-    b.onclick=()=>{setPtrColor(c);store.set('color',c);[...sw.children].forEach(x=>x.classList.toggle('sel',x===b))};sw.append(b)});
+    b.onclick=()=>{myColor=c;store.set('color',c);[...sw.children].forEach(x=>x.classList.toggle('sel',x===b))};sw.append(b)});
   const custom=document.createElement('input');custom.type='color';custom.className='sw';custom.style.cssText='padding:0;width:26px;height:26px';custom.title='Custom color';
-  custom.oninput=()=>{setPtrColor(custom.value);store.set('color',custom.value);[...sw.children].forEach(x=>x.classList&&x.classList.remove('sel'))};sw.append(custom);
-  setPtrColor(ptrColor);[...sw.children].forEach(x=>x.style&&x.style.getPropertyValue('--c')===ptrColor&&x.classList.add('sel'));
+  custom.oninput=()=>{myColor=custom.value;store.set('color',myColor);[...sw.children].forEach(x=>x.classList&&x.classList.remove('sel'))};sw.append(custom);
+  [...sw.children].forEach(x=>x.style&&x.style.getPropertyValue('--c')===myColor&&x.classList.add('sel'));
 
-  let pending=store.get('html');
-  const info=$('#dropInfo');
-  if(pending)info.textContent='Last used: '+(titleOf(pending)||'presentation')+' — used unless you choose another';
-  const readFile=f=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsText(f)});
-  const pick=$('#file'),drop=$('#drop');
-  drop.onclick=()=>pick.click();
-  drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
-  drop.ondragleave=()=>drop.classList.remove('over');
-  drop.ondrop=async e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f){pending=await readFile(f);info.textContent='✓ '+f.name}};
-  pick.onchange=async()=>{const f=pick.files[0];if(!f)return;const h=await readFile(f);pick.value='';
-    if(!$('#gate').hidden){pending=h;info.textContent='✓ '+f.name}else{useDeck(h);toast('Presentation updated for everyone')}};
+  const bucket=[];dropZone($('#hDrop'),$('#hFiles'),bucket);
+  let saved=[];try{saved=JSON.parse(store.get('decks')||'[]')}catch(e){}
+  if(!saved.length){const old=store.get('html');if(old)saved=[{title:titleOf(old),html:old}]}
+  if(saved.length)$('#hFiles').textContent='Last session: '+saved.map(d=>d.title).join(', ')+' — reopened unless you choose others';
   $('#newRoom').onclick=()=>{roomId=rid();store.set('room',roomId);toast('A new link will be generated')};
 
-  $('#presForm').onsubmit=async e=>{
-    e.preventDefault();const err=$('#pErr');err.hidden=true;
-    myName=clean($('#pName').value);if(!myName)return;
-    const url=$('#deckUrl').value.trim();
-    if(url){try{const r=await fetch(url);if(!r.ok)throw 0;pending=await r.text()}catch(x){err.textContent='Could not download that link (it must allow CORS). Upload the file instead.';err.hidden=false;return}}
-    if(!pending){err.textContent='Choose an HTML file.';err.hidden=false;return}
-    store.set('name',myName);presName=myName;
-    $('#gate').hidden=true;$('#bar').hidden=false;stage.hidden=false;
-    useDeck(pending);openPeer();
+  $('#hostForm').onsubmit=async e=>{
+    e.preventDefault();const err=$('#hErr');err.hidden=true;
+    myName=clean($('#hName').value);if(!myName)return;
+    const url=$('#hUrl').value.trim();
+    if(url){try{bucket.push(await fromUrl(url))}catch(x){err.textContent='Could not download that link (it must allow CORS). Upload the file instead.';err.hidden=false;return}}
+    const list=bucket.length?bucket.map(x=>({title:titleOf(x.html,x.name.replace(/\.html?$/i,'')),html:x.html})):saved;
+    if(!list.length){err.textContent='Choose at least one HTML file.';err.hidden=false;return}
+    store.set('name',myName);
+    $('#gate').hidden=true;$('#bar').hidden=false;$('#tabs').hidden=false;stage.hidden=false;
+    myId=PREFIX+roomId;presenterId=myId;host={id:myId,name:myName};setPtrColor(myColor);$('#ptrColor').value=myColor;
+    list.forEach(d=>{const id=rid().slice(0,6);decks.set(id,{id,title:cleanT(d.title),html:d.html,owner:myId,ownerName:myName});deckOrder.push(id)});
+    activeId=deckOrder[0];saveDecks();
+    pushRoster();openPeer();
   };
 
-  function useDeck(h){
-    if(!store.set('html',h))store.set('html','');
-    loadDeck(h);broadcast({t:'deck',html:h});
-  }
-
-  // --- bar
-  document.querySelectorAll('.presOnly').forEach(e=>e.hidden=false);
-  $('#ptrColor').value=ptrColor;
-  $('#ptrColor').oninput=e=>{setPtrColor(e.target.value);store.set('color',ptrColor);broadcast({t:'color',c:ptrColor})};
-  $('#laserBtn').onclick=e=>{laser=!laser;e.target.textContent='Pointer '+(laser?'ON':'OFF');e.target.classList.toggle('off',!laser);if(!laser){hidePtr();broadcast({t:'ptroff'})}};
-  $('#changeDeck').onclick=()=>pick.click();
   $('#copyLink').onclick=async()=>{try{await navigator.clipboard.writeText(link());toast('Link copied')}catch(e){prompt('Copy this link:',link())}};
+  $('#takeBtn').onclick=()=>setPresenter(myId);
+  $('#lobbyBtn').onclick=()=>{lobbyOn=!lobbyOn;pushRoster();toast(lobbyOn?'New people must be let in by you':'Anyone with the link can join')};
 
-  // --- deck hooks
-  const state=()=>{const s=getIndex(),w=win(),d=doc();
-    return{t:'state',i:s.i,rv:s.rv,sc:scrollState(),vw:w?w.innerWidth:0,vh:w?w.innerHeight:0,lg:d&&d.documentElement?d.documentElement.lang:''}};
-  onDeckLoad=()=>{
-    const d=doc();lastIdx=null;
-    try{win().focus()}catch(e){}
-    let q=null,raf=0;
-    d.addEventListener('mousemove',e=>{if(!laser)return;q=e;if(!raf)raf=requestAnimationFrame(()=>{raf=0;const m=ptrMsg(q);showPtr(m);broadcast(m)})},true);
-    d.documentElement.addEventListener('mouseleave',()=>{hidePtr();broadcast({t:'ptroff'})});
-    d.addEventListener('click',e=>{if(!e.isTrusted)return;const m=ptrMsg(e);m.t='click';m.p=pathOf(e.target);broadcast(m);if(laser)ripple(m)},true);
-    d.addEventListener('keydown',e=>{if(e.isTrusted)broadcast({t:'key',key:e.key,code:e.code})},true);
-    let st=0;d.addEventListener('scroll',()=>{if(st)return;st=setTimeout(()=>{st=0;broadcast({t:'scroll',sc:scrollState()})},80)},true);
-  };
-  // keys pressed while focus is on the top bar still drive the deck
-  addEventListener('keydown',e=>{
-    if(!deckReady||e.target.closest('input,textarea'))return;
-    if(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','PageDown','PageUp','Home','End',' '].includes(e.key)){
-      e.preventDefault();press(e.key,e.code);broadcast({t:'key',key:e.key,code:e.code});try{win().focus()}catch(x){}}
-  });
-  // slide changes: poll (works for any deck) + heartbeat
-  setInterval(()=>{if(!deckReady)return;const m=state();const k=JSON.stringify([m.i,m.rv,m.vw,m.vh,m.lg]);if(k!==lastIdx){lastIdx=k;broadcast(m)}},200);
-  let lastStore='';
-  setInterval(()=>{const s=JSON.stringify(storageSnap());if(s!==lastStore){lastStore=s;broadcast({t:'storage',s:JSON.parse(s)})}},1000);
-  setInterval(()=>{if(deckReady)broadcast(state())},2000);
-
-  // --- network
-  function broadcast(m){conns.forEach(c=>{if(c.conn.open)try{c.conn.send(m)}catch(e){}})}
-  function updRoster(){roster=[...conns.values()].filter(c=>c.name).map(c=>({id:c.conn.peer,name:c.name}));renderBar();
-    broadcast({t:'roster',pres:presName,list:roster})}
   function openPeer(){
     setStatus('Connecting…','warn');
-    peer=new Peer(PREFIX+roomId,{debug:1});
+    peer=new Peer(myId,{debug:1});
     peer.on('open',()=>setStatus('Live','ok'));
     peer.on('connection',c=>{
-      const bye=()=>{const x=conns.get(c.peer);if(x&&x.conn===c){conns.delete(c.peer);updRoster();toast(x.name+' left');try{c.close()}catch(e){}}};
       c.on('data',d=>{
-        if(!d)return;
+        if(!d||typeof d!=='object')return;
         const x=conns.get(c.peer);if(x&&x.conn===c)x.seen=Date.now();
-        if(d.t==='bye'){bye();return}
-        if(d.t!=='hello')return;
-        const prev=conns.get(c.peer);conns.set(c.peer,{conn:c,name:clean(d.name)||'Guest',seen:Date.now()});
-        if(!prev)toast(clean(d.name)+' joined');
-        c.send({t:'color',c:ptrColor});
-        c.send({t:'storage',s:storageSnap()});
-        if(deckHtml)c.send({t:'deck',html:deckHtml});
-        c.send(state());updRoster();
+        if(d.t==='hello'){
+          const tk=String(d.token||'').slice(0,20),name=clean(d.name)||'Guest';
+          if(blocked.has(tk)){try{c.send({t:'kicked'})}catch(e){}setTimeout(()=>{try{c.close()}catch(e){}},300);return}
+          const prev=conns.get(c.peer);
+          conns.set(c.peer,{conn:c,name,token:tk,seen:Date.now(),ok:false,req:false,joinReq:false});
+          if(prev&&prev.conn!==c)try{prev.conn.close()}catch(e){}
+          if(lobbyOn&&!approved.has(tk)){conns.get(c.peer).joinReq=true;c.send({t:'lobby'});renderReqs();toast(name+' wants to join');return}
+          admit(c.peer);return;
+        }
+        if(!x||x.conn!==c)return;
+        if(d.t==='bye'){drop(c.peer);return}
+        if(!x.ok)return;
+        const isP=presenterId===c.peer;
+        switch(d.t){
+          case 'request':x.req=true;pushRoster();toast(x.name+' wants to present');break;
+          case 'cancelreq':x.req=false;pushRoster();break;
+          case 'release':if(isP)setPresenter(myId);break;
+          case 'adddeck':if(isP&&typeof d.html==='string')addDeck(d.title||'Presentation',d.html,c.peer,x.name);break;
+          case 'setactive':if(isP&&decks.has(d.id)){activeId=d.id;target=null;pushDecks()}break;
+          case 'removedeck':if(isP&&decks.has(d.id)&&decks.get(d.id).owner===c.peer)removeDeck(d.id);break;
+          default:
+            if(isP&&DRIVER.includes(d.t)){
+              if(d.t==='state')lastState=d;if(d.t==='color')curColor=d.c;if(d.t==='storage')writeStorage(d.s);
+              onDriver(d);broadcast(d,c.peer);
+            }
+        }
       });
+      const bye=()=>{const x=conns.get(c.peer);if(x&&x.conn===c)drop(c.peer)};
       c.on('close',bye);c.on('error',bye);
-      // closing a tab often never fires 'close' on the other side: watch the WebRTC link itself
       const pc=c.peerConnection;
       if(pc)pc.addEventListener('iceconnectionstatechange',()=>{if(['failed','closed'].includes(pc.iceConnectionState))bye()});
     });
@@ -368,107 +623,70 @@ function presenter(){
       else console.warn('peer',e.type,e);
     });
   }
-  // drop attendees that stopped sending their heartbeat (every 3 s) or whose link is gone
-  setInterval(()=>{let gone=[];conns.forEach((c,id)=>{if(!c.conn.open||Date.now()-c.seen>15000){conns.delete(id);gone.push(c.name);try{c.conn.close()}catch(e){}}});
-    if(gone.length){updRoster();toast(gone.join(', ')+' left')}},2000);
-  renderBar();
+  // keepalive to everyone (also lobby), and drop anyone silent for 15 s
+  setInterval(()=>{conns.forEach(c=>{if(c.conn.open)try{c.conn.send({t:'ping'})}catch(e){}})},3000);
+  setInterval(()=>{conns.forEach((c,id)=>{if(!c.conn.open||Date.now()-c.seen>15000)drop(id)})},2000);
 }
 
 /* ======================================================= ATTENDEE */
-function attendee(){
+let conn=null;
+function attendeeMain(){
   $('#attForm').hidden=false;stage.classList.add('follow');
   $('#aName').value=store.get('name')||'';$('#aName').focus();
-  let conn=null,retryT=0,lastMsg=0,target=null;
+  let retryT=0,lastMsg=0,ended=false;
 
   $('#attForm').onsubmit=e=>{
     e.preventDefault();myName=clean($('#aName').value);if(!myName)return;store.set('name',myName);
-    $('#gate').hidden=true;$('#bar').hidden=false;stage.hidden=false;$('#wait').hidden=false;
-    setPtrColor(ptrColor);renderBar();start();
+    $('#gate').hidden=true;$('#bar').hidden=false;$('#tabs').hidden=false;stage.hidden=false;waitMsg('Connecting…');
+    renderBar();start();
   };
-
-  // the attendee follows the presenter: stop wheel / keys from moving their copy
-  overlay.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
-  addEventListener('keydown',e=>{if(!e.target.closest('input'))e.preventDefault()});
-
-  let vw=0,vh=0,lgMiss=0,lastReload=0;
-  function fit(){
-    const box=$('#box');if(!vw||!vh){box.style.cssText='';boxK=1;return}
-    const W=stage.clientWidth,H=stage.clientHeight,k=Math.min(W/vw,H/vh);boxK=k;
-    box.style.width=vw+'px';box.style.height=vh+'px';
-    box.style.transform=`translate(${(W-vw*k)/2}px,${(H-vh*k)/2}px) scale(${k})`;
-  }
-  addEventListener('resize',fit);document.addEventListener('fullscreenchange',fit);
-  function applyState(){
-    if(!target)return;
-    if(target.vw&&target.vh&&(target.vw!==vw||target.vh!==vh)){vw=target.vw;vh=target.vh;fit()}
-    if(!deckReady)return;
-    const w=win();
-    if(target.rv&&w.Reveal){try{const r=target.rv;w.Reveal.slide(r.h,r.v,r.f)}catch(e){}}
-    else if(target.i>=0)gotoIndex(target.i);
-    if(target.sc)applyScroll(target.sc);
-  }
-  function langCheck(){
-    if(!target||!deckReady)return;
-    // same language as the presenter: if it still differs after a few beats, reload with their saved settings
-    const d=doc();
-    if(target.lg&&d&&d.documentElement&&d.documentElement.lang!==target.lg){
-      if(++lgMiss>=3&&Date.now()-lastReload>10000&&deckHtml){lgMiss=0;lastReload=Date.now();loadDeck(deckHtml)}
-    }else lgMiss=0;
-  }
-  onDeckLoad=()=>{
-    // decks often initialise on the next frame: retry until the slide index is readable
-    let n=0;const t=setInterval(()=>{applyState();if(++n>25||(target&&getIndex().i===target.i))clearInterval(t)},120);
-  };
+  $('#reqBtn').onclick=()=>{const me=roster.find(a=>a.id===myId);if(conn&&conn.open)conn.send({t:me&&me.req?'cancelreq':'request'})};
+  $('#releaseBtn').onclick=()=>{if(conn&&conn.open)conn.send({t:'release'})};
 
   function onData(d){
     lastMsg=Date.now();if(!d||typeof d!=='object')return;
+    if(DRIVER.includes(d.t)){onDriver(d);return}
     switch(d.t){
-      case 'deck':if(typeof d.html==='string')loadDeck(d.html);break;
-      case 'storage':if(d.s&&typeof d.s==='object')try{Object.keys(d.s).forEach(k=>{if(!k.startsWith('ld.')&&typeof d.s[k]==='string')localStorage.setItem(k,d.s[k])})}catch(e){}break;
-      case 'state':target=d;applyState();langCheck();break;
-      case 'roster':presName=clean(d.pres);roster=(d.list||[]).map(a=>({id:a.id,name:clean(a.name)}));renderBar();break;
-      case 'color':if(/^#[0-9a-f]{6}$/i.test(d.c))setPtrColor(d.c);break;
-      case 'ptr':if(deckReady)showPtr(d);break;
-      case 'ptroff':hidePtr();break;
-      case 'click':if(!deckReady)break;{const el=find(d.p),w=win();
-        if(el)el.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true,view:w}));ripple(d);showPtr(d)}break;
-      case 'key':if(deckReady&&getIndex().i<0)press(d.key,d.code);break;
-      case 'scroll':if(deckReady)applyScroll(d.sc);break;
+      case 'welcome':setStatus('Connected','ok');if(!activeId)waitMsg('Waiting for the presentation…');break;
+      case 'lobby':setStatus('Waiting to be let in','warn');waitMsg('Waiting for the host to let you in…');break;
+      case 'roster':applyRoster(d);break;
+      case 'decks':applyDecks(d);break;
+      case 'deckhtml':if(typeof d.html==='string'){const x=decks.get(d.id)||{id:d.id,title:'Presentation'};x.html=d.html;decks.set(d.id,x);syncDeck()}break;
+      case 'toast':toast(String(d.text||'').slice(0,120));break;
+      case 'kicked':ended=true;endSession('You were removed','The host removed you from this presentation.');break;
+      case 'denied':ended=true;endSession('Not let in','The host didn’t let you into this presentation.');break;
     }
   }
   function connect(){
-    clearTimeout(retryT);
+    if(ended)return;clearTimeout(retryT);
     try{conn&&conn.close()}catch(e){}
     const c=peer.connect(PREFIX+ROOM,{reliable:true});conn=c;
-    c.on('open',()=>{lastMsg=Date.now();setStatus('Connected','ok');c.send({t:'hello',name:myName})});
+    c.on('open',()=>{lastMsg=Date.now();setStatus('Connected','ok');c.send({t:'hello',name:myName,token})});
     c.on('data',d=>{if(c===conn)onData(d)});
-    c.on('close',()=>{if(c===conn){setStatus('Reconnecting…','warn');retry()}});
+    c.on('close',()=>{if(c===conn&&!ended){setStatus('Reconnecting…','warn');retry()}});
     c.on('error',()=>{if(c===conn)retry()});
   }
-  function retry(){clearTimeout(retryT);retryT=setTimeout(()=>{if(peer.destroyed)return;if(peer.disconnected)peer.reconnect();else connect()},3000)}
+  function retry(){if(ended)return;clearTimeout(retryT);retryT=setTimeout(()=>{if(peer.destroyed)return;if(peer.disconnected)peer.reconnect();else connect()},3000)}
   function start(){
     setStatus('Connecting…','warn');
     peer=new Peer({debug:1});
-    peer.on('open',connect);
-    peer.on('disconnected',()=>{setStatus('Reconnecting…','warn');retry()});
+    peer.on('open',id=>{myId=id;connect()});
+    peer.on('disconnected',()=>{if(ended)return;setStatus('Reconnecting…','warn');retry()});
     peer.on('error',e=>{
-      if(e.type==='peer-unavailable'){setStatus('Waiting for presenter…','warn');$('#wait').textContent='Waiting for the presenter to connect…';retry()}
+      if(ended)return;
+      if(e.type==='peer-unavailable'){setStatus('Waiting for host…','warn');waitMsg('Waiting for the host to connect…');retry()}
       else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){setStatus('Offline','err');retry()}
       else console.warn('peer',e.type,e);
     });
-    // heartbeat watchdog: presenter sends state every 2 s
-    setInterval(()=>{if(conn&&conn.open&&Date.now()-lastMsg>9000){setStatus('Reconnecting…','warn');connect()}},2000);
-    // our own heartbeat, so the presenter notices if this tab disappears
+    // host pings every 3 s; reconnect if it goes quiet
+    setInterval(()=>{if(!ended&&conn&&conn.open&&Date.now()-lastMsg>9000){setStatus('Reconnecting…','warn');connect()}},2000);
     setInterval(()=>{if(conn&&conn.open)try{conn.send({t:'ping'})}catch(e){}},3000);
     addEventListener('pagehide',()=>{try{if(conn&&conn.open)conn.send({t:'bye'})}catch(e){}});
   }
 }
 
-/* ---------- shared ---------- */
-$('#fsBtn').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else stage.requestFullscreen?.()};
-addEventListener('resize',hidePtr);
 if(typeof Peer==='undefined'){document.body.innerHTML='<p style="padding:40px">Could not load PeerJS (check your connection or content blockers).</p>'}
-else if(PRES)presenter();else attendee();
+else if(HOST)hostMain();else attendeeMain();
 })();
 </script>
 </body>
