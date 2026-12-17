@@ -13,10 +13,28 @@ A static page (GitHub Pages) for presenting an HTML deck to many people at once.
 5. Everything the presenter does is mirrored for everyone: slide changes (keyboard, buttons, dots),
    clicks, scrolling, language, and the pointer as a glowing circle in the chosen color.
 
+## Live view (exactly the same screen for everyone)
+- The presenter clicks **● Go live** and picks **This tab**. The presentation area is streamed as
+  video, so everyone sees exactly what the presenter sees: app windows, menus, animations, video.
+- Anyone who joins, reloads or reconnects gets the current picture right away.
+- Until the presenter goes live (or if they stop sharing), SceneDeck falls back to replaying the
+  presenter's slide changes and clicks on each viewer's own copy.
+- Upload bandwidth: the presenter sends one stream per viewer (about 2.5 Mbps each at most).
+
+## Presentations with images, JSON and other files
+- Drop the whole folder (or click **Choose the whole folder**). Relative links such as
+  `img/logo.png` or `data/info.json` keep working: every participant's browser serves the
+  folder's files locally (a service worker), so nothing has to be uploaded to a server.
+- The folder's `index.html` is shown; without one, its top-level HTML.
+- Only what a browser can use works: HTML, JS, CSS, JSON, images, fonts, audio, video, WASM…
+  Desktop files such as `.dll` or `.exe` can't run in a browser.
+- Absolute paths (`/img/x.png`, `C:\...`) and files outside the folder won't load.
+
 ## Host, presenters and access
 - Whoever opens the plain address is the **host** (★). The host controls the room.
 - **Several presentations:** load more than one HTML (or add them later with **+ Add HTML**).
-  They show as tabs; everyone sees the tab the presenter opens.
+  They show as tabs (only the presenter and the host see them); everyone sees the tab the
+  presenter opens. Drag tabs to reorder them.
 - **Request to present:** an attendee clicks **✋ Request to present**; the host gets a card to
   **Let present** or **Decline**. The new presenter drives the slides and pointer, can add their own
   HTMLs and remove the ones they added, and can **Stop presenting** at any time.
@@ -36,8 +54,7 @@ A static page (GitHub Pages) for presenting an HTML deck to many people at once.
   the list within seconds.
 
 ## HTML requirements
-- A single file (inline CSS/JS, or fonts and libraries from a CDN). Relative paths to images or
-  other files won't load: embed them as base64.
+- A single HTML file, or a folder (see above). Fonts and libraries from a CDN work too.
 - Slide changes are detected automatically in decks that use `.slide.active`, `section.present`
   (reveal.js) or similar; for other decks the presenter's keystrokes are forwarded.
 

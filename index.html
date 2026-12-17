@@ -54,6 +54,9 @@ button,input{font:inherit;color:inherit}
   color:var(--muted);white-space:nowrap;flex:none;max-width:280px;background:none}
 .tab span.t{overflow:hidden;text-overflow:ellipsis}
 .tab .ow{font-size:10.5px;opacity:.7}
+#tabList{display:flex;align-items:center;gap:6px;flex:none}
+.tab.grab{touch-action:none;user-select:none}
+.tab.drag{position:relative;z-index:2;background:#1b2745;border-color:rgba(255,255,255,.25);box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:grabbing;transition:none!important}
 .tab.can{cursor:pointer}.tab.can:hover{background:rgba(255,255,255,.06);color:var(--ink)}
 .tab.act{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);color:var(--ink)}
 .tab.act::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px var(--acc)}
@@ -69,7 +72,15 @@ button,input{font:inherit;color:inherit}
 #overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #stage.follow #overlay{pointer-events:auto;cursor:default}
 #stage:fullscreen{top:0}
-#wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:16px;background:var(--bg);text-align:center;padding:20px}
+#live{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:1}
+body.notabs #stage{top:56px}
+#livePrompt{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:26;display:flex;align-items:center;gap:14px;
+  background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--err);border-radius:12px;padding:12px 14px 12px 16px;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:calc(100% - 28px)}
+#livePrompt p{color:var(--ink)}#livePrompt p span{color:var(--muted);display:block;font-size:12px}
+.btn.rec{background:var(--err);border-color:var(--err);color:#fff;font-weight:700}
+.btn.rec::before{content:"● "}
+#liveBtn.on{border-color:var(--err);color:#ff8a8d}
+#wait{position:absolute;inset:0;z-index:2;display:grid;place-items:center;color:var(--muted);font-size:16px;background:var(--bg);text-align:center;padding:20px}
 #ptr{position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;
   background:radial-gradient(circle,#fff 0 18%,var(--ptr) 45%,color-mix(in srgb,var(--ptr) 40%,transparent) 75%);
   box-shadow:0 0 10px 2px var(--ptr),0 0 28px 8px color-mix(in srgb,var(--ptr) 55%,transparent);
@@ -132,22 +143,25 @@ button,input{font:inherit;color:inherit}
     <button class="btn" id="takeBtn" hidden title="Stop the current presenter and present yourself">Take back control</button>
     <button class="whenHost btn" id="lobbyBtn" hidden title="When on, you approve everyone who joins">🔒 Approve joins: OFF</button>
     <button class="whenHost btn pri" id="copyLink" hidden>Copy link</button>
+    <button class="whenPres btn" id="liveBtn" hidden title="Stream exactly what you see to everyone">● Go live</button>
     <button class="btn" id="fsBtn" title="Full screen">⛶</button>
     <span id="status" class="status">Connecting…</span>
   </div>
 </header>
 
-<nav id="tabs" hidden><span id="tabList" style="display:contents"></span><button class="btn" id="addTab" hidden>+ Add HTML</button></nav>
+<nav id="tabs" hidden><span id="tabList"></span><button class="btn" id="addTab" hidden>+ Add HTML</button></nav>
 
 <main id="stage" hidden>
   <div id="box">
     <iframe id="deck" allow="fullscreen; autoplay; clipboard-write" title="Presentation"></iframe>
     <div id="overlay"><div id="ptr"></div></div>
   </div>
+  <video id="live" autoplay playsinline muted hidden></video>
   <div id="wait">Waiting for the presentation…</div>
 </main>
 
 <div id="reqs"></div>
+<div id="livePrompt" hidden><p>Go live so everyone sees exactly your screen<span>Windows, menus, animations — anything in the presentation area. Pick “This tab” when asked.</span></p><button class="btn rec" id="livePromptBtn">Go live</button></div>
 <div id="menu" hidden></div>
 
 <section id="gate">
@@ -158,7 +172,8 @@ button,input{font:inherit;color:inherit}
     <div class="field"><label for="hName">Your name</label><input class="inp" type="text" id="hName" maxlength="30" required></div>
     <div class="field"><label>Your pointer color</label><div class="swatches" id="swatches"></div></div>
     <div class="field"><label>Presentations (.html)</label>
-      <div class="drop" id="hDrop"><b>Drop your HTML files here</b> or click to choose</div>
+      <div class="drop" id="hDrop"><b>Drop HTML files or a whole folder here</b><br>or click to choose files</div>
+      <div class="small" style="margin-top:6px">Uses images, JSON or other files? <button type="button" class="linkbtn" id="hFolder">Choose the whole folder</button></div>
       <div class="files" id="hFiles"></div>
       <div class="small" style="margin-top:8px">or from a link: <input class="inp" type="url" id="hUrl" placeholder="https://…/presentation.html" style="margin-top:6px;padding:8px 10px"></div>
     </div>
@@ -180,7 +195,8 @@ button,input{font:inherit;color:inherit}
     <h1>Add presentations</h1>
     <p class="sub">They appear as tabs; everyone follows the one you open.</p>
     <div class="field">
-      <div class="drop" id="mDrop"><b>Drop your HTML files here</b> or click to choose</div>
+      <div class="drop" id="mDrop"><b>Drop HTML files or a whole folder here</b><br>or click to choose files</div>
+      <div class="small" style="margin-top:6px">Uses images, JSON or other files? <button type="button" class="linkbtn" id="mFolder">Choose the whole folder</button></div>
       <div class="files" id="mFiles"></div>
       <div class="small" style="margin-top:8px">or from a link: <input class="inp" type="url" id="mUrl" placeholder="https://…/presentation.html" style="margin-top:6px;padding:8px 10px"></div>
     </div>
@@ -191,7 +207,8 @@ button,input{font:inherit;color:inherit}
 
 <section id="ended" hidden><div class="card"><h1 id="endTitle">Session ended</h1><p class="sub" id="endText" style="margin:8px 0 0"></p></div></section>
 
-<input type="file" id="filePick" accept=".html,.htm,text/html" multiple hidden>
+<input type="file" id="filePick" multiple hidden>
+<input type="file" id="dirPick" webkitdirectory multiple hidden>
 <div id="toast"></div>
 
 <script>
@@ -212,6 +229,32 @@ const frame=$('#deck'),stage=$('#stage'),overlay=$('#overlay'),ptr=$('#ptr');
 let peer=null,myId='',myName='',myColor=store.get('color')||COLORS[0],laser=true;
 let host={id:'',name:''},presenterId='',roster=[],lobbyOn=false;
 const decks=new Map();let deckOrder=[],activeId=null,loadedId=null,deckReady=false;
+/* A bundle is a set of files (one upload or folder); each deck is an HTML entry inside a bundle.
+   Files are put in Cache Storage and served by sw.js under BASE/v/<role>/<bundle>/<path>, so a
+   deck's relative links to images, JSON, CSS, JS… resolve as they would next to it on disk. */
+const bundles=new Map();
+const BASE=location.pathname.replace(/[^/]*$/,''),ROLE=HOST?'h':'a';
+const swReady=('serviceWorker' in navigator&&window.caches)?navigator.serviceWorker.register(BASE+'sw.js').then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
+function canon(p){return String(p).replace(/\\/g,'/').split('/').filter(x=>x&&x!=='.').map(x=>{try{x=decodeURIComponent(x)}catch(e){}return encodeURIComponent(x.toLowerCase())}).join('/')}
+const vurl=(bid,p)=>BASE+'v/'+ROLE+'/'+bid+'/'+canon(p);
+const cacheName=bid=>'sd'+ROLE+'-'+bid;
+const MIME={html:'text/html',htm:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',json:'application/json',map:'application/json',svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif',ico:'image/x-icon',bmp:'image/bmp',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',woff:'font/woff',woff2:'font/woff2',ttf:'font/ttf',otf:'font/otf',txt:'text/plain',csv:'text/csv',xml:'application/xml',pdf:'application/pdf',wasm:'application/wasm',glb:'model/gltf-binary',gltf:'model/gltf+json'};
+function mime(p){const e=(String(p).split('.').pop()||'').toLowerCase(),t=MIME[e]||'application/octet-stream';return /^text\/|json|javascript|xml|svg/.test(t)?t+'; charset=utf-8':t}
+const dec=b=>new TextDecoder().decode(b);
+const baseName=p=>String(p).split('/').pop().replace(/\.html?$/i,'');
+async function storeBundle(bid,files){
+  const sw=await swReady;if(!sw)return false;
+  try{const c=await caches.open(cacheName(bid));
+    await Promise.all(files.map(f=>c.put(location.origin+vurl(bid,f.p),new Response(f.b,{headers:{'Content-Type':f.t||mime(f.p)}}))));
+    if(!HOST)store.set('ab.'+bid,String(Date.now()));return true}catch(e){console.warn('cache',e);return false}
+}
+function putBundle(bid,files,stored){
+  const b={files,ok:stored?true:undefined};bundles.set(bid,b);
+  if(!stored)storeBundle(bid,files).then(ok=>{b.ok=ok;syncDeck()});
+}
+function gcBundles(){const used=new Set([...decks.values()].map(d=>d.bundle));
+  [...bundles.keys()].forEach(bid=>{if(!used.has(bid)){bundles.delete(bid);try{caches.delete(cacheName(bid))}catch(e){}store.set('ab.'+bid,'')}})}
+function validFiles(files){return Array.isArray(files)&&files.length&&files.length<5000&&files.every(f=>f&&typeof f.p==='string'&&f.b instanceof ArrayBuffer)}
 let token=store.get('token');if(!token){token=rid();store.set('token',token)}
 const amP=()=>!!presenterId&&presenterId===myId;
 
@@ -255,17 +298,64 @@ function renderBar(){
   $('#takeBtn').hidden=!HOST||amP();
   $('#lobbyBtn').textContent='🔒 Approve joins: '+(lobbyOn?'ON':'OFF');$('#lobbyBtn').classList.toggle('on',lobbyOn);
 }
+let tabDrag=false,tabsDirty=false,tabJustDragged=false;
 function renderTabs(){
+  if(tabDrag){tabsDirty=true;return}
   const list=$('#tabList');list.innerHTML='';
   deckOrder.forEach(id=>{const d=decks.get(id);if(!d)return;
     const t=document.createElement('span');if(amP()){t.setAttribute('role','button');t.tabIndex=0}t.className='tab'+(id===activeId?' act':'')+(amP()?' can':'');t.title=d.title+' · added by '+(d.ownerName||'—');
     const s=document.createElement('span');s.className='t';s.textContent=d.title;t.append(s);
     if(d.owner&&d.owner!==host.id){const o=document.createElement('span');o.className='ow';o.textContent=initials(d.ownerName||'');t.append(o)}
-    if(amP())t.onclick=()=>chooseDeck(id);
+    t.dataset.id=id;
+    if(amP())t.onclick=()=>{if(!tabJustDragged)chooseDeck(id)};
+    if(HOST||amP()){t.classList.add('grab');t.addEventListener('pointerdown',e=>tabPointerDown(e,t))}
     if(HOST||(amP()&&d.owner===myId)){const x=document.createElement('button');x.type='button';x.className='x';x.textContent='×';x.title='Remove';
       x.onclick=e=>{e.stopPropagation();removeDeckReq(id)};t.append(x)}
     list.append(t)});
   $('#addTab').hidden=!amP();
+}
+
+/* Drag to reorder, like browser tabs: the tab slides only along the bar, the others move aside,
+   and going past either end (even outside the bar) puts it first or last. */
+function tabPointerDown(e,el){
+  if(e.button!==0||e.target.closest('.x'))return;
+  const list=$('#tabList'),bar=$('#tabs');let sx=e.clientX,started=false,lastX=e.clientX,raf=0;
+  const flip=(move)=>{const others=[...list.children].filter(x=>x!==el),first=new Map(others.map(o=>[o,o.getBoundingClientRect().left]));
+    const before=el.getBoundingClientRect().left-(parseFloat(el.dataset.tx)||0);move();
+    const after=el.getBoundingClientRect().left-(parseFloat(el.dataset.tx)||0);sx+=after-before;
+    others.forEach(o=>{const dx=first.get(o)-o.getBoundingClientRect().left;if(!dx)return;
+      o.style.transition='none';o.style.transform=`translateX(${dx}px)`;o.getBoundingClientRect();o.style.transition='transform .18s ease';o.style.transform=''})};
+  const place=()=>{
+    const others=[...list.children].filter(x=>x!==el);
+    // the slot whose centre is right of the pointer; anything beyond the ends clamps to first/last
+    const lr=list.getBoundingClientRect();
+    let idx=lastX<=lr.left?0:lastX>=lr.right?others.length:others.findIndex(o=>{const r=o.getBoundingClientRect();return lastX<r.left+r.width/2});
+    if(idx<0)idx=others.length;
+    const ref=others[idx]||null;
+    if(el.nextElementSibling!==ref||(ref===null&&list.lastElementChild!==el))flip(()=>list.insertBefore(el,ref));
+    // slide with the pointer, kept inside the bar
+    let tx=lastX-sx;el.style.transform='';const nat=el.getBoundingClientRect();
+    tx=Math.max(lr.left-nat.left,Math.min(lr.right-nat.right,tx));el.dataset.tx=tx;el.style.transform=`translateX(${tx}px)`;
+    // scroll the bar when the pointer reaches its edges
+    const br=bar.getBoundingClientRect();if(lastX<br.left+30)bar.scrollLeft-=12;else if(lastX>br.right-30)bar.scrollLeft+=12;
+  };
+  const move=ev=>{lastX=ev.clientX;
+    if(!started){if(Math.abs(lastX-sx)<5)return;started=true;tabDrag=true;el.classList.add('drag');}
+    ev.preventDefault();if(!raf)raf=requestAnimationFrame(()=>{raf=0;place()})};
+  const up=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);
+    cancelAnimationFrame(raf);if(!started)return;
+    place();el.classList.remove('drag');el.style.transform='';delete el.dataset.tx;tabDrag=false;
+    tabJustDragged=true;setTimeout(()=>tabJustDragged=false,0);
+    const order=[...list.children].map(x=>x.dataset.id);
+    if(order.join()!==deckOrder.join())reorderReq(order);else if(tabsDirty){tabsDirty=false;renderTabs()}
+  };
+  addEventListener('pointermove',move,{passive:false});addEventListener('pointerup',up);addEventListener('pointercancel',up);
+}
+function sameSet(a,b){return a.length===b.length&&a.every(x=>b.includes(x))}
+function reorderReq(order){
+  if(HOST){if(sameSet(order,deckOrder)){deckOrder=order;pushDecks()}}
+  else{deckOrder=order;if(conn&&conn.open)conn.send({t:'reorder',order})}
+  tabsDirty=false;renderTabs();
 }
 
 /* ---------- deck: introspection inside the iframe ---------- */
@@ -341,13 +431,19 @@ function withShim(html){
   return SHIM+html;
 }
 function waitMsg(t){const w=$('#wait');if(t==null){w.hidden=true}else{w.textContent=t;w.hidden=false}}
+let loadSeq=0;
 function syncDeck(){
-  if(!activeId||!decks.has(activeId)){if(loadedId!==null){loadedId=null;deckReady=false;frame.srcdoc=''}
+  if(!activeId||!decks.has(activeId)){if(loadedId!==null){loadedId=null;deckReady=false;frame.removeAttribute('src');frame.srcdoc=''}
     if(!$('#ended').hidden)return;waitMsg(amP()?'No presentation yet. Click “+ Add HTML” to load one.':'No presentation yet.');return}
-  const d=decks.get(activeId);if(activeId===loadedId||!d.html)return;
+  const d=decks.get(activeId),b=bundles.get(d.bundle);
+  if(activeId===loadedId)return;
+  if(!b||b.ok===undefined){waitMsg('Loading presentation…');return}
   loadedId=activeId;deckReady=false;waitMsg(null);hidePtr();
   frame.onload=()=>{deckReady=true;hookDeck();if(!amP())followAfterLoad();else{lastIdx=null;try{win().focus()}catch(e){}}};
-  frame.srcdoc=withShim(d.html);
+  if(b.ok){frame.removeAttribute('srcdoc');frame.src=vurl(d.bundle,d.entry)+'?sd='+(++loadSeq)}
+  else{ // no service worker (old browser / some private modes): the HTML alone still works
+    const f=b.files.find(x=>canon(x.p)===canon(d.entry));frame.removeAttribute('src');frame.srcdoc=f?withShim(dec(f.b)):'';
+    if(b.files.length>1)toast('This browser can’t load the presentation’s extra files (images, JSON…)')}
 }
 
 /* ---------- driving (whoever presents) ---------- */
@@ -404,10 +500,10 @@ function onDriver(m){
   if(amP())return;
   switch(m.t){
     case 'state':target=m;applyState();langCheck();break;
-    case 'ptr':if(deckReady)showPtr(m);break;
+    case 'ptr':if(deckReady&&!liveIn)showPtr(m);break;
     case 'ptroff':hidePtr();break;
     case 'click':if(!deckReady)break;{const el=find(m.p),w=win();
-      if(el)el.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true,view:w}));ripple(m);showPtr(m)}break;
+      if(el)el.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true,view:w}));if(!liveIn){ripple(m);showPtr(m)}}break;
     case 'key':if(deckReady&&getIndex().i<0)press(m.key,m.code);break;
     case 'scroll':if(deckReady)applyScroll(m.sc);break;
     case 'color':if(/^#[0-9a-f]{6}$/i.test(m.c))setPtrColor(m.c);break;
@@ -426,42 +522,141 @@ function applyRoster(m){
     if(now){setPtrColor(myColor);$('#ptrColor').value=myColor;lastIdx=null;lastStore='';drive({t:'color',c:myColor});toast('You are presenting now');try{win().focus()}catch(e){}}
     else toast(nameOf(presenterId)+' is presenting');
   }else if(wasP!==null&&!now&&m.prevPresenter!==presenterId&&m.prevPresenter)toast(nameOf(presenterId)+' is presenting');
+  if(wasP&&!now)stopLive();
+  if(now&&!liveStream)$('#livePrompt').hidden=false;
+  if(!now)$('#livePrompt').hidden=true;
   wasP=now;
-  stage.classList.toggle('follow',!now);fit();
+  if(liveIn&&liveIn.peer!==presenterId)endLiveIn();
+  stage.classList.toggle('follow',!now);
+  document.body.classList.toggle('notabs',!now&&!HOST);$('#tabs').hidden=$('#bar').hidden||(!now&&!HOST);
+  fit();
   renderBar();renderTabs();syncDeck();
+  if(now)callViewers();
 }
+
+/* ---------- live view: the presenter streams the presentation area as video ----------
+   Viewers then see exactly what the presenter sees (any app, windows, animations), and anyone
+   who joins or comes back gets the current picture at once. Without it, the copy-and-replay
+   sync above is the fallback. */
+let liveStream=null,liveIn=null;const calls=new Map();
+async function goLive(){
+  if(!amP()||liveStream)return;
+  try{
+    const s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30},cursor:'never'},audio:false,
+      preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',monitorTypeSurfaces:'exclude'});
+    const tr=s.getVideoTracks()[0];
+    try{tr.contentHint='detail'}catch(e){}
+    // keep only the presentation area of this tab (Chrome / Edge)
+    if(window.CropTarget&&tr.cropTo){try{await tr.cropTo(await CropTarget.fromElement(stage))}catch(e){console.warn('crop',e)}}
+    tr.addEventListener('ended',stopLive);
+    if(!amP()){s.getTracks().forEach(t=>t.stop());return}
+    liveStream=s;$('#livePrompt').hidden=true;renderLive();callViewers();toast('You are live: everyone sees your screen');
+  }catch(e){toast('Screen sharing was not started')}
+}
+function stopLive(){
+  const was=!!liveStream;
+  if(liveStream){liveStream.getTracks().forEach(t=>t.stop());liveStream=null}
+  calls.forEach(c=>{try{c.close()}catch(e){}});calls.clear();renderLive();
+  if(was&&amP()){$('#livePrompt').hidden=false;toast('Live view stopped')}
+}
+function renderLive(){const b=$('#liveBtn');b.textContent=liveStream?'● LIVE':'● Go live';b.classList.toggle('on',!!liveStream)}
+function viewerIds(){const v=new Set(roster.map(a=>a.id));if(host.id)v.add(host.id);v.delete(myId);return v}
+function callViewers(){
+  if(!liveStream||!amP()||!peer||peer.destroyed)return;
+  const want=viewerIds();
+  calls.forEach((c,id)=>{const st=c.peerConnection&&c.peerConnection.iceConnectionState;
+    if(!want.has(id)||st==='failed'||st==='closed'){try{c.close()}catch(e){}calls.delete(id)}});
+  want.forEach(id=>{if(calls.has(id))return;
+    const c=peer.call(id,liveStream,{metadata:{sd:1}});if(!c)return;calls.set(id,c);
+    const gone=()=>{if(calls.get(id)===c)calls.delete(id)};c.on('close',gone);c.on('error',gone);
+    setTimeout(()=>{try{const snd=c.peerConnection.getSenders().find(x=>x.track&&x.track.kind==='video');const pr=snd.getParameters();
+      if(!pr.encodings||!pr.encodings.length)pr.encodings=[{}];pr.encodings[0].maxBitrate=2500000;pr.degradationPreference='maintain-resolution';snd.setParameters(pr)}catch(e){}},2000)});
+}
+setInterval(callViewers,4000);
+function endLiveIn(){if(liveIn){try{liveIn.close()}catch(e){}}liveIn=null;const v=$('#live');v.hidden=true;v.srcObject=null}
+function acceptCalls(p){
+  p.on('call',c=>{
+    if(amP()||(c.peer!==presenterId&&c.peer!==host.id)){try{c.close()}catch(e){}return}
+    c.answer();
+    c.on('stream',st=>{if(liveIn&&liveIn!==c)try{liveIn.close()}catch(e){}liveIn=c;const v=$('#live');v.srcObject=st;v.hidden=false;v.play().catch(()=>{});hidePtr()});
+    const end=()=>{if(liveIn===c)endLiveIn()};c.on('close',end);c.on('error',end);
+    const pc=c.peerConnection;if(pc)pc.addEventListener('iceconnectionstatechange',()=>{if(['failed','closed'].includes(pc.iceConnectionState))end()});
+  });
+}
+$('#liveBtn').onclick=()=>{if(liveStream)stopLive();else goLive()};
+$('#livePromptBtn').onclick=goLive;
 function applyDecks(m){
   const ids=new Set();
-  (m.list||[]).forEach(x=>{ids.add(x.id);const d=decks.get(x.id)||{};decks.set(x.id,Object.assign(d,{id:x.id,title:cleanT(x.title),owner:x.owner,ownerName:clean(x.ownerName)}))});
-  [...decks.keys()].forEach(id=>{if(!ids.has(id))decks.delete(id)});
+  (m.list||[]).forEach(x=>{ids.add(x.id);const d=decks.get(x.id)||{};decks.set(x.id,Object.assign(d,{id:x.id,title:cleanT(x.title),bundle:String(x.bundle),entry:String(x.entry),owner:x.owner,ownerName:clean(x.ownerName)}))});
+  [...decks.keys()].forEach(id=>{if(!ids.has(id))decks.delete(id)});gcBundles();
   deckOrder=(m.list||[]).map(x=>x.id);
   if(m.active!==activeId)target=null;
   activeId=m.active||null;renderTabs();syncDeck();
 }
 
 /* ---------- adding presentations ---------- */
-const readFile=f=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsText(f)});
-async function fromUrl(url){const r=await fetch(url);if(!r.ok)throw 0;return{html:await r.text(),name:url.split('/').pop()}}
-function dropZone(zone,listEl,bucket){
-  const show=()=>{listEl.textContent=bucket.length?bucket.map(x=>'✓ '+x.name).join('   '):''};
-  zone.onclick=()=>{const p=$('#filePick');p.onchange=async()=>{for(const f of p.files)bucket.push({name:f.name,html:await readFile(f)});p.value='';show()};p.click()};
+const skipPath=p=>p.split('/').some(x=>x.startsWith('.')||x==='node_modules'||x==='__MACOSX');
+const readF=async(file,p)=>({p,t:mime(p),b:await file.arrayBuffer()});
+const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+async function fromUrl(url){
+  const r=await fetch(url);if(!r.ok)throw 0;let html=await r.text();
+  // keep the page's own relative links (images, CSS…) pointing at the site it came from
+  const bt='<base href="'+new URL(url,location.href).href.replace(/"/g,'&quot;')+'">';
+  html=/<head[^>]*>/i.test(html)?html.replace(/<head[^>]*>/i,m=>m+bt):bt+html;
+  const name=(new URL(url,location.href).pathname.split('/').pop()||'index.html').replace(/[^\w.\-]/g,'_');
+  const p=/\.html?$/i.test(name)?name:name+'.html';
+  return{label:p,folder:false,files:[{p,t:mime(p),b:new TextEncoder().encode(html).buffer}]};
+}
+// read a dropped folder (FileSystemEntry) recursively; paths are relative to that folder
+function walkDir(dir,prefix,out){
+  return new Promise(res=>{const r=dir.createReader(),all=[];
+    const next=()=>r.readEntries(async es=>{if(es.length){all.push(...es);next();return}
+      for(const e of all){const p=prefix+e.name;if(skipPath(p))continue;
+        if(e.isFile)await new Promise(ok=>e.file(f=>{out.push({f,p});ok()},()=>ok()));else await walkDir(e,p+'/',out)}
+      res()},()=>res());next()});
+}
+function entriesOf(g){
+  const htmls=g.files.filter(f=>/\.html?$/i.test(f.p));
+  if(!g.folder)return htmls;
+  const idx=htmls.find(f=>/^index\.html?$/i.test(f.p));
+  return idx?[idx]:htmls.sort((a,b)=>a.p.split('/').length-b.p.split('/').length).slice(0,1);
+}
+function dropZone(zone,listEl,folderBtn,bucket){
+  const show=()=>{listEl.textContent=bucket.map(g=>'✓ '+g.label+(g.files.length>1?' ('+g.files.length+' files, '+fmtSize(g.files.reduce((n,f)=>n+f.b.byteLength,0))+')':'')).join('   ')};
+  zone.onclick=()=>{const p=$('#filePick');p.onchange=async()=>{const fs=[...p.files];p.value='';if(!fs.length)return;
+    bucket.push({label:fs.length>1?fs.length+' files':fs[0].name,folder:false,files:await Promise.all(fs.map(f=>readF(f,f.name)))});show()};p.click()};
+  folderBtn.onclick=()=>{const p=$('#dirPick');p.onchange=async()=>{const fs=[...p.files];p.value='';if(!fs.length)return;
+    const root=fs[0].webkitRelativePath.split('/')[0];
+    const list=fs.map(f=>({f,p:f.webkitRelativePath.split('/').slice(1).join('/')})).filter(x=>x.p&&!skipPath(x.p));
+    bucket.push({label:root+'/',folder:true,files:await Promise.all(list.map(x=>readF(x.f,x.p)))});show()};p.click()};
   zone.ondragover=e=>{e.preventDefault();zone.classList.add('over')};
   zone.ondragleave=()=>zone.classList.remove('over');
-  zone.ondrop=async e=>{e.preventDefault();zone.classList.remove('over');for(const f of e.dataTransfer.files)if(/\.html?$/i.test(f.name)||f.type==='text/html')bucket.push({name:f.name,html:await readFile(f)});show()};
+  zone.ondrop=async e=>{e.preventDefault();zone.classList.remove('over');
+    const ents=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
+    const loose=[...e.dataTransfer.files].filter((f,i)=>!ents[i]||ents[i].isFile);
+    for(const en of ents)if(en.isDirectory){const out=[];await walkDir(en,'',out);bucket.push({label:en.name+'/',folder:true,files:await Promise.all(out.map(x=>readF(x.f,x.p)))})}
+    if(loose.length)bucket.push({label:loose.length>1?loose.length+' files':loose[0].name,folder:false,files:await Promise.all(loose.map(f=>readF(f,f.name)))});
+    show()};
   return show;
 }
-let mBucket=[];const mShow=dropZone($('#mDrop'),$('#mFiles'),mBucket);
+// one bundle per group; returns false if no group had an HTML to show
+function submitGroups(groups){
+  let any=false;
+  groups.forEach(g=>{const en=entriesOf(g);if(!en.length)return;any=true;
+    addBundleReq(g.files,en.map(f=>({entry:f.p,title:titleOf(dec(f.b),baseName(f.p))})))});
+  return any;
+}
+let mBucket=[];const mShow=dropZone($('#mDrop'),$('#mFiles'),$('#mFolder'),mBucket);
 $('#addTab').onclick=()=>{mBucket.length=0;mShow();$('#mUrl').value='';$('#mErr').hidden=true;$('#modal').hidden=false};
 $('#mCancel').onclick=()=>$('#modal').hidden=true;
 $('#addForm').onsubmit=async e=>{
   e.preventDefault();const err=$('#mErr');err.hidden=true;
   const url=$('#mUrl').value.trim();
   if(url){try{mBucket.push(await fromUrl(url))}catch(x){err.textContent='Could not download that link (it must allow CORS). Upload the file instead.';err.hidden=false;return}}
-  if(!mBucket.length){err.textContent='Choose at least one HTML file.';err.hidden=false;return}
-  mBucket.forEach(x=>addDeckReq(titleOf(x.html,x.name.replace(/\.html?$/i,'')),x.html));
+  if(!mBucket.length||!submitGroups(mBucket)){mBucket.length=0;mShow();err.textContent='Choose at least one HTML file (or a folder that has one).';err.hidden=false;return}
   $('#modal').hidden=true;
 };
-function addDeckReq(title,html){if(HOST)addDeck(title,html,myId,myName);else if(conn&&conn.open)conn.send({t:'adddeck',title,html})}
+function addBundleReq(files,entries){if(HOST)addBundle(files,entries,myId,myName);else if(conn&&conn.open)conn.send({t:'addbundle',files,entries})}
 function chooseDeck(id){if(id===activeId)return;if(HOST){activeId=id;target=null;pushDecks()}else if(conn&&conn.open)conn.send({t:'setactive',id})}
 function removeDeckReq(id){if(HOST)removeDeck(id);else if(conn&&conn.open)conn.send({t:'removedeck',id})}
 
@@ -479,17 +674,27 @@ function sendTo(id,m){const c=conns&&conns.get(id);if(c&&c.conn.open)try{c.conn.
 function rosterMsg(prev){return{t:'roster',host:{id:myId,name:myName},presenter:presenterId,prevPresenter:prev,lobby:lobbyOn,
   list:[...conns.entries()].filter(([,c])=>c.ok).map(([id,c])=>({id,name:c.name,req:!!c.req}))}}
 function pushRoster(prev){const m=rosterMsg(prev);applyRoster(m);broadcast(m);renderReqs()}
-function decksMsg(){return{t:'decks',list:deckOrder.map(id=>{const d=decks.get(id);return{id,title:d.title,owner:d.owner,ownerName:d.ownerName}}),active:activeId}}
+function decksMsg(){return{t:'decks',list:deckOrder.map(id=>{const d=decks.get(id);return{id,title:d.title,bundle:d.bundle,entry:d.entry,owner:d.owner,ownerName:d.ownerName}}),active:activeId}}
 function pushDecks(){broadcast(decksMsg());renderTabs();syncDeck();saveDecks()}
-function saveDecks(){if(!store.set('decks',JSON.stringify(deckOrder.map(id=>{const d=decks.get(id);return{title:d.title,html:d.html}}))))store.set('decks','[]')}
-function addDeck(title,html,owner,ownerName){
-  const id=rid().slice(0,6);decks.set(id,{id,title:cleanT(title),html,owner,ownerName});deckOrder.push(id);
-  broadcast({t:'deckhtml',id,html});activeId=id;target=null;pushDecks();
+// the list is small; the files themselves stay in this browser's Cache Storage between sessions
+function saveDecks(){store.set('decks',JSON.stringify(deckOrder.map(id=>{const d=decks.get(id);return{title:d.title,bundle:d.bundle,entry:d.entry}})))}
+function addBundle(files,entries,owner,ownerName,quiet){
+  const bid=rid().slice(0,8);putBundle(bid,files);
+  if(!quiet)broadcast({t:'bundle',id:bid,files});
+  let first=null;
+  entries.forEach(en=>{const id=rid().slice(0,6);decks.set(id,{id,title:cleanT(en.title)||'Presentation',bundle:bid,entry:String(en.entry),owner,ownerName});deckOrder.push(id);first=first||id});
+  if(!quiet){activeId=first;target=null;pushDecks()}
+  return first;
 }
 function removeDeck(id){
   if(!decks.has(id))return;decks.delete(id);deckOrder=deckOrder.filter(x=>x!==id);
   if(activeId===id){activeId=deckOrder[deckOrder.length-1]||null;target=null}
-  pushDecks();
+  gcBundles();pushDecks();
+}
+async function readBundle(bid){
+  try{const c=await caches.open(cacheName(bid)),keys=await c.keys(),pre=BASE+'v/'+ROLE+'/'+bid+'/';
+    return await Promise.all(keys.map(async q=>{const r=await c.match(q),path=new URL(q.url).pathname;
+      return{p:path.slice(pre.length).split('/').map(decodeURIComponent).join('/'),t:r.headers.get('Content-Type')||'',b:await r.arrayBuffer()}}))}catch(e){return[]}
 }
 function setPresenter(id){
   const prev=presenterId;if(id===prev)return;presenterId=id;
@@ -502,7 +707,7 @@ function admit(id){
   c.conn.send({t:'welcome'});
   c.conn.send({t:'storage',s:storageSnap()});
   c.conn.send({t:'color',c:presenterId===myId?myColor:curColor});
-  deckOrder.forEach(did=>{const d=decks.get(did);if(d&&d.html)c.conn.send({t:'deckhtml',id:did,html:d.html})});
+  bundles.forEach((b,bid)=>c.conn.send({t:'bundle',id:bid,files:b.files}));
   c.conn.send(decksMsg());
   pushRoster();
   if(presenterId===myId&&deckReady)c.conn.send(stateMsg());else if(lastState)c.conn.send(lastState);
@@ -551,8 +756,9 @@ function hostMain(){
   custom.oninput=()=>{myColor=custom.value;store.set('color',myColor);[...sw.children].forEach(x=>x.classList&&x.classList.remove('sel'))};sw.append(custom);
   [...sw.children].forEach(x=>x.style&&x.style.getPropertyValue('--c')===myColor&&x.classList.add('sel'));
 
-  const bucket=[];dropZone($('#hDrop'),$('#hFiles'),bucket);
+  const bucket=[];dropZone($('#hDrop'),$('#hFiles'),$('#hFolder'),bucket);
   let saved=[];try{saved=JSON.parse(store.get('decks')||'[]')}catch(e){}
+  saved=saved.filter(d=>d&&(d.bundle||d.html));
   if(!saved.length){const old=store.get('html');if(old)saved=[{title:titleOf(old),html:old}]}
   if(saved.length)$('#hFiles').textContent='Last session: '+saved.map(d=>d.title).join(', ')+' — reopened unless you choose others';
   $('#newRoom').onclick=()=>{roomId=rid();store.set('room',roomId);toast('A new link will be generated')};
@@ -562,12 +768,26 @@ function hostMain(){
     myName=clean($('#hName').value);if(!myName)return;
     const url=$('#hUrl').value.trim();
     if(url){try{bucket.push(await fromUrl(url))}catch(x){err.textContent='Could not download that link (it must allow CORS). Upload the file instead.';err.hidden=false;return}}
-    const list=bucket.length?bucket.map(x=>({title:titleOf(x.html,x.name.replace(/\.html?$/i,'')),html:x.html})):saved;
-    if(!list.length){err.textContent='Choose at least one HTML file.';err.hidden=false;return}
+    if(bucket.length&&!bucket.some(g=>entriesOf(g).length)){bucket.length=0;$('#hFiles').textContent='';err.textContent='No HTML found. Choose an HTML file or a folder that has one.';err.hidden=false;return}
+    if(!bucket.length&&!saved.length){err.textContent='Choose at least one HTML file.';err.hidden=false;return}
     store.set('name',myName);
-    $('#gate').hidden=true;$('#bar').hidden=false;$('#tabs').hidden=false;stage.hidden=false;
     myId=PREFIX+roomId;presenterId=myId;host={id:myId,name:myName};setPtrColor(myColor);$('#ptrColor').value=myColor;
-    list.forEach(d=>{const id=rid().slice(0,6);decks.set(id,{id,title:cleanT(d.title),html:d.html,owner:myId,ownerName:myName});deckOrder.push(id)});
+    const keep=new Set();
+    if(bucket.length){bucket.forEach(g=>{const en=entriesOf(g);if(en.length)addBundle(g.files,en.map(f=>({entry:f.p,title:titleOf(dec(f.b),baseName(f.p))})),myId,myName,true)})}
+    else{ // reopen last session's decks from this browser's cache
+      const got=new Map();
+      for(const d of saved){
+        if(d.html){addBundle([{p:'index.html',t:mime('index.html'),b:new TextEncoder().encode(d.html).buffer}],[{entry:'index.html',title:d.title}],myId,myName,true);continue}
+        if(!got.has(d.bundle)){const files=await readBundle(d.bundle);got.set(d.bundle,files);if(files.length)putBundle(d.bundle,files,true)}
+        if(!got.get(d.bundle).length)continue;
+        const id=rid().slice(0,6);decks.set(id,{id,title:cleanT(d.title),bundle:d.bundle,entry:d.entry,owner:myId,ownerName:myName});deckOrder.push(id);
+      }
+      if(!deckOrder.length){err.textContent='The last session’s files are no longer in this browser. Choose them again.';err.hidden=false;return}
+    }
+    bundles.forEach((b,bid)=>keep.add(cacheName(bid)));
+    try{(await caches.keys()).forEach(k=>{if(k.startsWith('sdh-')&&!keep.has(k))caches.delete(k)})}catch(e){}
+    store.set('html','');
+    $('#gate').hidden=true;$('#bar').hidden=false;$('#tabs').hidden=false;stage.hidden=false;
     activeId=deckOrder[0];saveDecks();
     pushRoster();openPeer();
   };
@@ -578,7 +798,7 @@ function hostMain(){
 
   function openPeer(){
     setStatus('Connecting…','warn');
-    peer=new Peer(myId,{debug:1});
+    peer=new Peer(myId,{debug:1});acceptCalls(peer);
     peer.on('open',()=>setStatus('Live','ok'));
     peer.on('connection',c=>{
       c.on('data',d=>{
@@ -601,9 +821,10 @@ function hostMain(){
           case 'request':x.req=true;pushRoster();toast(x.name+' wants to present');break;
           case 'cancelreq':x.req=false;pushRoster();break;
           case 'release':if(isP)setPresenter(myId);break;
-          case 'adddeck':if(isP&&typeof d.html==='string')addDeck(d.title||'Presentation',d.html,c.peer,x.name);break;
+          case 'addbundle':if(isP&&validFiles(d.files)&&Array.isArray(d.entries)&&d.entries.length)addBundle(d.files,d.entries.slice(0,50),c.peer,x.name);break;
           case 'setactive':if(isP&&decks.has(d.id)){activeId=d.id;target=null;pushDecks()}break;
           case 'removedeck':if(isP&&decks.has(d.id)&&decks.get(d.id).owner===c.peer)removeDeck(d.id);break;
+          case 'reorder':if(isP&&Array.isArray(d.order)&&sameSet(d.order,deckOrder)){deckOrder=d.order.slice();pushDecks()}break;
           default:
             if(isP&&DRIVER.includes(d.t)){
               if(d.t==='state')lastState=d;if(d.t==='color')curColor=d.c;if(d.t==='storage')writeStorage(d.s);
@@ -632,12 +853,15 @@ function hostMain(){
 let conn=null;
 function attendeeMain(){
   $('#attForm').hidden=false;stage.classList.add('follow');
+  // forget presentation files this browser received more than a day ago
+  if(window.caches)caches.keys().then(ks=>ks.forEach(k=>{if(!k.startsWith('sda-'))return;const bid=k.slice(4),ts=+store.get('ab.'+bid)||0;
+    if(Date.now()-ts>864e5){caches.delete(k);store.set('ab.'+bid,'')}})).catch(()=>{});
   $('#aName').value=store.get('name')||'';$('#aName').focus();
   let retryT=0,lastMsg=0,ended=false;
 
   $('#attForm').onsubmit=e=>{
     e.preventDefault();myName=clean($('#aName').value);if(!myName)return;store.set('name',myName);
-    $('#gate').hidden=true;$('#bar').hidden=false;$('#tabs').hidden=false;stage.hidden=false;waitMsg('Connecting…');
+    $('#gate').hidden=true;$('#bar').hidden=false;document.body.classList.add('notabs');stage.hidden=false;waitMsg('Connecting…');
     renderBar();start();
   };
   $('#reqBtn').onclick=()=>{const me=roster.find(a=>a.id===myId);if(conn&&conn.open)conn.send({t:me&&me.req?'cancelreq':'request'})};
@@ -651,7 +875,7 @@ function attendeeMain(){
       case 'lobby':setStatus('Waiting to be let in','warn');waitMsg('Waiting for the host to let you in…');break;
       case 'roster':applyRoster(d);break;
       case 'decks':applyDecks(d);break;
-      case 'deckhtml':if(typeof d.html==='string'){const x=decks.get(d.id)||{id:d.id,title:'Presentation'};x.html=d.html;decks.set(d.id,x);syncDeck()}break;
+      case 'bundle':if(validFiles(d.files)&&/^[a-z0-9]+$/.test(d.id)){putBundle(d.id,d.files);syncDeck()}break;
       case 'toast':toast(String(d.text||'').slice(0,120));break;
       case 'kicked':ended=true;endSession('You were removed','The host removed you from this presentation.');break;
       case 'denied':ended=true;endSession('Not let in','The host didn’t let you into this presentation.');break;
@@ -669,11 +893,12 @@ function attendeeMain(){
   function retry(){if(ended)return;clearTimeout(retryT);retryT=setTimeout(()=>{if(peer.destroyed)return;if(peer.disconnected)peer.reconnect();else connect()},3000)}
   function start(){
     setStatus('Connecting…','warn');
-    peer=new Peer({debug:1});
+    peer=new Peer({debug:1});acceptCalls(peer);
     peer.on('open',id=>{myId=id;connect()});
     peer.on('disconnected',()=>{if(ended)return;setStatus('Reconnecting…','warn');retry()});
     peer.on('error',e=>{
       if(ended)return;
+      if(e.type==='peer-unavailable'&&!String(e.message||'').includes(PREFIX+ROOM))return;
       if(e.type==='peer-unavailable'){setStatus('Waiting for host…','warn');waitMsg('Waiting for the host to connect…');retry()}
       else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){setStatus('Offline','err');retry()}
       else console.warn('peer',e.type,e);
