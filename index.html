@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scenario · Presentación en vivo</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--bg:#0b1220;--panel:#111a2e;--line:rgba(255,255,255,.09);--ink:#e8eefc;--muted:#8d9bba;--acc:#EC6B1E;--ok:#1fae5b;--warn:#f0b429;--err:#e5484d;--ptr:#ff3b6b}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Inter,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+
+/* ---------- top bar ---------- */
+#bar{position:fixed;top:0;left:0;right:0;height:56px;display:flex;align-items:center;gap:14px;padding:0 14px;
+  background:linear-gradient(180deg,#121c33,#0e1628);border-bottom:1px solid var(--line);z-index:10}
+.grp{display:flex;align-items:center;gap:8px;min-width:0}
+.lbl{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.lbl em{font-style:normal;color:var(--ink);background:rgba(255,255,255,.08);border-radius:9px;padding:1px 7px;margin-left:4px}
+.sep{width:1px;height:28px;background:var(--line);flex:none}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:3px 10px 3px 3px;border-radius:99px;background:rgba(255,255,255,.05);
+  border:1px solid var(--line);white-space:nowrap;flex:none;max-width:200px}
+.chip b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.chip.me{border-color:rgba(255,255,255,.35)}
+.av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;flex:none}
+.chip.pres .av{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ptr),0 0 12px var(--ptr)}
+#attList{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;min-width:0;padding:4px 0}
+#attList .none{color:var(--muted);font-style:italic;white-space:nowrap}
+#deckTitle{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+.grp.att{flex:1 1 160px;min-width:140px}
+#attList{flex:1}
+@media (max-width:1200px){#deckTitle{display:none}}
+.tools{display:flex;align-items:center;gap:8px;flex:none}
+.btn{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:rgba(255,255,255,.12)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn.pri:hover{filter:brightness(1.1)}
+.btn.off{opacity:.55}
+.colorpick{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.colorpick input{width:22px;height:22px;border:0;background:none;padding:0;cursor:pointer}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+.status::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.status.ok::before{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.status.warn::before{background:var(--warn)}
+.status.err::before{background:var(--err)}
+
+/* ---------- stage ---------- */
+#stage{position:fixed;top:56px;left:0;right:0;bottom:0;background:#000}
+#deck{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+#overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#stage.follow #overlay{pointer-events:auto;cursor:default}
+#stage:fullscreen{top:0}
+#wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:16px;background:var(--bg)}
+#ptr{position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;
+  background:radial-gradient(circle,#fff 0 18%,var(--ptr) 45%,color-mix(in srgb,var(--ptr) 40%,transparent) 75%);
+  box-shadow:0 0 10px 2px var(--ptr),0 0 28px 8px color-mix(in srgb,var(--ptr) 55%,transparent);
+  opacity:0;transition:transform 70ms linear,opacity .25s;will-change:transform}
+#ptr.on{opacity:1}
+.ripple{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid var(--ptr);
+  box-shadow:0 0 14px var(--ptr);animation:rip .6s ease-out forwards}
+@keyframes rip{from{transform:scale(.6);opacity:1}to{transform:scale(3.2);opacity:0}}
+
+/* ---------- gate ---------- */
+#gate{position:fixed;inset:0;display:grid;place-items:center;padding:20px;
+  background:radial-gradient(900px 500px at 85% -10%,rgba(236,107,30,.18),transparent 60%),radial-gradient(800px 600px at -10% 110%,rgba(0,105,47,.18),transparent 60%),var(--bg);z-index:20}
+.card{width:min(460px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.card h1{font-size:22px;margin-bottom:4px}
+.card p.sub{color:var(--muted);margin-bottom:20px}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.field input[type=text],.field input[type=url]{width:100%;background:#0b1325;border:1px solid var(--line);border-radius:9px;padding:10px 12px;outline:none}
+.field input:focus{border-color:var(--acc)}
+.row{display:flex;gap:10px;align-items:center}
+#drop{border:1.5px dashed rgba(255,255,255,.2);border-radius:12px;padding:20px;text-align:center;cursor:pointer;color:var(--muted);transition:.2s}
+#drop:hover,#drop.over{border-color:var(--acc);color:var(--ink);background:rgba(236,107,30,.06)}
+#drop b{color:var(--ink)}
+.swatches{display:flex;gap:8px;align-items:center}
+.sw{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;box-shadow:0 0 10px var(--c);background:var(--c)}
+.sw.sel{border-color:#fff}
+.err{color:var(--err);font-size:13px;margin-top:-6px;margin-bottom:12px}
+.small{font-size:12px;color:var(--muted)}
+.linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:12px}
+.card .btn.pri{width:100%;padding:11px;font-size:15px}
+
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d2a47;border:1px solid var(--line);padding:9px 16px;border-radius:10px;z-index:30;opacity:0;transition:.25s;pointer-events:none}
+#toast.on{opacity:1}
+@media (max-width:760px){#deckTitle,.lbl{display:none}.chip b{max-width:80px}}
+</style>
+</head>
+<body>
+
+<header id="bar" hidden>
+  <div class="grp"><span class="lbl">Presenta</span><span id="presWrap"></span></div>
+  <div class="sep"></div>
+  <div class="grp att"><span class="lbl">Asistentes<em id="attCount">0</em></span><div id="attList"></div></div>
+  <span id="deckTitle"></span>
+  <div class="tools">
+    <span hidden class="presOnly colorpick" title="Color del puntero"><input type="color" id="ptrColor"><span class="small">Puntero</span></span>
+    <button hidden class="presOnly btn" id="laserBtn" title="Mostrar u ocultar tu puntero a los asistentes">Puntero ON</button>
+    <button hidden class="presOnly btn" id="changeDeck">Cambiar HTML</button>
+    <button hidden class="presOnly btn pri" id="copyLink">Copiar link</button>
+    <button class="btn" id="fsBtn" title="Pantalla completa">⛶</button>
+    <span id="status" class="status">Conectando…</span>
+  </div>
+</header>
+
+<main id="stage" hidden>
+  <iframe id="deck" allow="fullscreen; autoplay; clipboard-write" title="Presentación"></iframe>
+  <div id="overlay"><div id="ptr"></div></div>
+  <div id="wait">Esperando la presentación…</div>
+</main>
+
+<section id="gate">
+  <!-- presenter -->
+  <form class="card" id="presForm" hidden autocomplete="off">
+    <h1>Presentar en vivo</h1>
+    <p class="sub">Carga tu presentación HTML, comparte el link y todos verán lo que tú ves: slides y puntero.</p>
+    <div class="field"><label for="pName">Tu nombre</label><input type="text" id="pName" maxlength="30" required></div>
+    <div class="field"><label>Color de tu puntero</label>
+      <div class="swatches" id="swatches"></div></div>
+    <div class="field"><label>Presentación (.html)</label>
+      <div id="drop"><b>Arrastra tu HTML aquí</b> o haz clic para elegir<div class="small" id="dropInfo" style="margin-top:6px"></div></div>
+      <input type="file" id="file" accept=".html,.htm,text/html" hidden>
+      <div class="small" style="margin-top:8px">o desde un link: <input type="url" id="deckUrl" placeholder="https://…/presentacion.html" style="margin-top:6px;width:100%;background:#0b1325;border:1px solid var(--line);border-radius:9px;padding:8px 10px;outline:none"></div>
+    </div>
+    <div class="err" id="pErr" hidden></div>
+    <button class="btn pri" type="submit">Iniciar presentación</button>
+    <div class="small" style="margin-top:12px;text-align:center">Tu link se mantiene igual en este navegador. <button type="button" class="linkbtn" id="newRoom">Generar link nuevo</button></div>
+  </form>
+  <!-- attendee -->
+  <form class="card" id="attForm" hidden autocomplete="off">
+    <h1>Unirte a la presentación</h1>
+    <p class="sub">Escribe tu nombre para entrar. La presentación avanzará sola conforme el presentador la mueva.</p>
+    <div class="field"><label for="aName">Tu nombre</label><input type="text" id="aName" maxlength="30" required></div>
+    <button class="btn pri" type="submit">Entrar</button>
+  </form>
+</section>
+
+<div id="toast"></div>
+
+<script>
+(()=>{
+'use strict';
+const $=s=>document.querySelector(s);
+const qs=new URLSearchParams(location.search);
+const ROOM=(qs.get('room')||'').replace(/[^a-zA-Z0-9]/g,'');
+const PRES=!ROOM;
+const PREFIX='livedeck-mw-';
+const COLORS=['#ff3b6b','#ff8a1e','#ffe14d','#2ee67a','#2ec5ff','#8b5cff','#ffffff'];
+const store={get:k=>{try{return localStorage.getItem('ld.'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('ld.'+k,v);return true}catch(e){return false}}};
+
+const frame=$('#deck'),stage=$('#stage'),overlay=$('#overlay'),ptr=$('#ptr');
+let peer=null,myName='',ptrColor=store.get('color')||COLORS[0],laser=true;
+let deckHtml=null,deckTitle='',deckReady=false;
+let presName='',roster=[];
+
+/* ---------- utils ---------- */
+const clean=s=>String(s||'').replace(/\s+/g,' ').trim().slice(0,30);
+const rid=()=>{const a='abcdefghijkmnpqrstuvwxyz23456789';let s='';const r=crypto.getRandomValues(new Uint8Array(10));r.forEach(x=>s+=a[x%a.length]);return s};
+function hue(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h}
+function initials(n){return n.split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?'}
+function setStatus(t,c){const s=$('#status');s.textContent=t;s.className='status '+(c||'')}
+let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2200)}
+function setPtrColor(c){ptrColor=c;document.documentElement.style.setProperty('--ptr',c)}
+function titleOf(html){const m=html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);const d=document.createElement('textarea');d.innerHTML=m?m[1].trim():'';return d.value}
+function chip(name,{pres=false,me=false}={}){
+  const el=document.createElement('span');el.className='chip'+(pres?' pres':'')+(me?' me':'');
+  const av=document.createElement('span');av.className='av';av.textContent=initials(name);av.style.background=`hsl(${hue(name)} 55% 42%)`;
+  const b=document.createElement('b');b.textContent=name+(me?' (tú)':'');el.title=name;el.append(av,b);return el}
+
+function renderBar(){
+  $('#presWrap').replaceChildren(chip(presName||'—',{pres:true,me:PRES}));
+  const list=$('#attList');list.innerHTML='';
+  if(!roster.length){const n=document.createElement('span');n.className='none';n.textContent=PRES?'Nadie se ha unido aún':'—';list.append(n)}
+  roster.forEach(a=>list.append(chip(a.name,{me:!PRES&&peer&&a.id===peer.id})));
+  $('#attCount').textContent=roster.length;
+  $('#deckTitle').textContent=deckTitle;
+}
+
+/* ---------- deck: introspection inside the iframe ---------- */
+const doc=()=>{try{return frame.contentDocument}catch(e){return null}};
+const win=()=>frame.contentWindow;
+const ACT=/(^|\s)(active|present|current|is-active|is-current)(\s|$)/;
+function getIndex(){
+  const d=doc(),w=win();if(!d||!d.body)return{i:-1};
+  try{if(w.Reveal&&w.Reveal.getIndices&&w.Reveal.isReady&&w.Reveal.isReady())return{i:0,rv:w.Reveal.getIndices()}}catch(e){}
+  for(const sel of ['.slide','section','.step','[data-slide]','.page']){
+    const list=d.querySelectorAll(sel);if(list.length<2)continue;
+    for(let i=0;i<list.length;i++)if(ACT.test(list[i].getAttribute('class')||''))return{i,n:list.length};
+  }
+  return{i:-1};
+}
+const KC={ArrowRight:39,ArrowLeft:37,ArrowUp:38,ArrowDown:40,PageDown:34,PageUp:33,Home:36,End:35,' ':32,Enter:13};
+function press(key,code){
+  const d=doc(),w=win();if(!d)return;
+  const t=(d.activeElement&&d.activeElement!==d.documentElement)?d.activeElement:d.body;
+  const init={key,code:code||key,keyCode:KC[key]||0,which:KC[key]||0,bubbles:true,cancelable:true,view:w};
+  t.dispatchEvent(new w.KeyboardEvent('keydown',init));
+  t.dispatchEvent(new w.KeyboardEvent('keyup',init));
+}
+function gotoIndex(target){
+  for(let k=0;k<300;k++){
+    const cur=getIndex().i;if(cur<0||cur===target)return;
+    const fwd=target>cur;press(fwd?'ArrowRight':'ArrowLeft');
+    if(getIndex().i===cur){press(fwd?'PageDown':'PageUp');if(getIndex().i===cur)return}
+  }
+}
+function pathOf(el){
+  const d=doc();const parts=[];
+  while(el&&el.nodeType===1&&el!==d.body&&el!==d.documentElement){
+    const p=el.parentElement;if(!p)break;
+    parts.unshift(':nth-child('+(Array.prototype.indexOf.call(p.children,el)+1)+')');el=p;
+  }
+  return parts.length?'body>'+parts.join('>'):'body';
+}
+function find(path){try{return path?doc().querySelector(path):null}catch(e){return null}}
+function scrollState(){const d=doc();if(!d)return null;const s=d.scrollingElement||d.documentElement;
+  const mx=s.scrollWidth-s.clientWidth,my=s.scrollHeight-s.clientHeight;
+  return{sx:mx>0?s.scrollLeft/mx:0,sy:my>0?s.scrollTop/my:0}}
+function applyScroll(st){const d=doc();if(!d||!st)return;const s=d.scrollingElement||d.documentElement;
+  s.scrollLeft=st.sx*(s.scrollWidth-s.clientWidth);s.scrollTop=st.sy*(s.scrollHeight-s.clientHeight)}
+
+/* pointer geometry: element-relative so it lands on the same spot whatever the screen size */
+function ptrMsg(e){
+  const w=win(),el=e.target&&e.target.nodeType===1?e.target:null;
+  const m={t:'ptr',nx:e.clientX/w.innerWidth,ny:e.clientY/w.innerHeight};
+  if(el&&el!==doc().body&&el!==doc().documentElement){const r=el.getBoundingClientRect();
+    if(r.width>2&&r.height>2){m.p=pathOf(el);m.fx=(e.clientX-r.left)/r.width;m.fy=(e.clientY-r.top)/r.height}}
+  return m;
+}
+function ptrXY(m){
+  const el=m.p&&find(m.p);
+  if(el){const r=el.getBoundingClientRect();if(r.width>0&&r.height>0)return[r.left+m.fx*r.width,r.top+m.fy*r.height]}
+  return[m.nx*frame.clientWidth,m.ny*frame.clientHeight];
+}
+function showPtr(m){const[x,y]=ptrXY(m);ptr.style.transform=`translate(${x}px,${y}px)`;ptr.classList.add('on')}
+function hidePtr(){ptr.classList.remove('on')}
+function ripple(m){const[x,y]=ptrXY(m);const r=document.createElement('div');r.className='ripple';r.style.left=x+'px';r.style.top=y+'px';overlay.append(r);setTimeout(()=>r.remove(),650)}
+
+let onDeckLoad=()=>{};
+function loadDeck(html){
+  deckHtml=html;deckTitle=titleOf(html);deckReady=false;
+  $('#wait').hidden=true;hidePtr();
+  frame.onload=()=>{deckReady=true;onDeckLoad()};
+  frame.srcdoc=html;renderBar();
+}
+
+/* ======================================================= PRESENTER */
+function presenter(){
+  const conns=new Map();let lastIdx=null,roomId=store.get('room');
+  if(!roomId){roomId=rid();store.set('room',roomId)}
+  const link=()=>location.origin+location.pathname+'?room='+roomId;
+
+  // --- gate
+  $('#presForm').hidden=false;
+  $('#pName').value=store.get('name')||'';
+  const sw=$('#swatches');
+  COLORS.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='sw';b.style.setProperty('--c',c);b.title=c;
+    b.onclick=()=>{setPtrColor(c);store.set('color',c);[...sw.children].forEach(x=>x.classList.toggle('sel',x===b))};sw.append(b)});
+  const custom=document.createElement('input');custom.type='color';custom.className='sw';custom.style.cssText='padding:0;width:26px;height:26px';custom.title='Otro color';
+  custom.oninput=()=>{setPtrColor(custom.value);store.set('color',custom.value);[...sw.children].forEach(x=>x.classList&&x.classList.remove('sel'))};sw.append(custom);
+  setPtrColor(ptrColor);[...sw.children].forEach(x=>x.style&&x.style.getPropertyValue('--c')===ptrColor&&x.classList.add('sel'));
+
+  let pending=store.get('html');
+  const info=$('#dropInfo');
+  if(pending)info.textContent='Último: '+(titleOf(pending)||'presentación')+' — se usará si no eliges otro';
+  const readFile=f=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsText(f)});
+  const pick=$('#file'),drop=$('#drop');
+  drop.onclick=()=>pick.click();
+  drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+  drop.ondragleave=()=>drop.classList.remove('over');
+  drop.ondrop=async e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f){pending=await readFile(f);info.textContent='✓ '+f.name}};
+  pick.onchange=async()=>{const f=pick.files[0];if(!f)return;const h=await readFile(f);pick.value='';
+    if(!$('#gate').hidden){pending=h;info.textContent='✓ '+f.name}else{useDeck(h);toast('Presentación actualizada para todos')}};
+  $('#newRoom').onclick=()=>{roomId=rid();store.set('room',roomId);toast('Se generará un link nuevo')};
+
+  $('#presForm').onsubmit=async e=>{
+    e.preventDefault();const err=$('#pErr');err.hidden=true;
+    myName=clean($('#pName').value);if(!myName)return;
+    const url=$('#deckUrl').value.trim();
+    if(url){try{const r=await fetch(url);if(!r.ok)throw 0;pending=await r.text()}catch(x){err.textContent='No se pudo descargar ese link (revisa que permita CORS). Mejor sube el archivo.';err.hidden=false;return}}
+    if(!pending){err.textContent='Elige un archivo HTML.';err.hidden=false;return}
+    store.set('name',myName);presName=myName;
+    $('#gate').hidden=true;$('#bar').hidden=false;stage.hidden=false;
+    useDeck(pending);openPeer();
+  };
+
+  function useDeck(h){
+    if(!store.set('html',h))store.set('html','');
+    loadDeck(h);broadcast({t:'deck',html:h});
+  }
+
+  // --- bar
+  document.querySelectorAll('.presOnly').forEach(e=>e.hidden=false);
+  $('#ptrColor').value=ptrColor;
+  $('#ptrColor').oninput=e=>{setPtrColor(e.target.value);store.set('color',ptrColor);broadcast({t:'color',c:ptrColor})};
+  $('#laserBtn').onclick=e=>{laser=!laser;e.target.textContent='Puntero '+(laser?'ON':'OFF');e.target.classList.toggle('off',!laser);if(!laser){hidePtr();broadcast({t:'ptroff'})}};
+  $('#changeDeck').onclick=()=>pick.click();
+  $('#copyLink').onclick=async()=>{try{await navigator.clipboard.writeText(link());toast('Link copiado')}catch(e){prompt('Copia este link:',link())}};
+
+  // --- deck hooks
+  const state=()=>{const s=getIndex();return{t:'state',i:s.i,rv:s.rv,sc:scrollState()}};
+  onDeckLoad=()=>{
+    const d=doc();lastIdx=null;
+    try{win().focus()}catch(e){}
+    let q=null,raf=0;
+    d.addEventListener('mousemove',e=>{if(!laser)return;q=e;if(!raf)raf=requestAnimationFrame(()=>{raf=0;const m=ptrMsg(q);showPtr(m);broadcast(m)})},true);
+    d.documentElement.addEventListener('mouseleave',()=>{hidePtr();broadcast({t:'ptroff'})});
+    d.addEventListener('click',e=>{if(!e.isTrusted)return;const m=ptrMsg(e);m.t='click';broadcast(m);if(laser)ripple(m)},true);
+    d.addEventListener('keydown',e=>{if(e.isTrusted)broadcast({t:'key',key:e.key,code:e.code})},true);
+    let st=0;d.addEventListener('scroll',()=>{if(st)return;st=setTimeout(()=>{st=0;broadcast({t:'scroll',sc:scrollState()})},80)},true);
+  };
+  // keys pressed while focus is on the top bar still drive the deck
+  addEventListener('keydown',e=>{
+    if(!deckReady||e.target.closest('input,textarea'))return;
+    if(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','PageDown','PageUp','Home','End',' '].includes(e.key)){
+      e.preventDefault();press(e.key,e.code);broadcast({t:'key',key:e.key,code:e.code});try{win().focus()}catch(x){}}
+  });
+  // slide changes: poll (works for any deck) + heartbeat
+  setInterval(()=>{if(!deckReady)return;const s=getIndex();const k=JSON.stringify([s.i,s.rv]);if(k!==lastIdx){lastIdx=k;broadcast(state())}},200);
+  setInterval(()=>{if(deckReady)broadcast(state())},2000);
+
+  // --- network
+  function broadcast(m){conns.forEach(c=>{if(c.conn.open)try{c.conn.send(m)}catch(e){}})}
+  function updRoster(){roster=[...conns.values()].filter(c=>c.name).map(c=>({id:c.conn.peer,name:c.name}));renderBar();
+    broadcast({t:'roster',pres:presName,list:roster})}
+  function openPeer(){
+    setStatus('Conectando…','warn');
+    peer=new Peer(PREFIX+roomId,{debug:1});
+    peer.on('open',()=>setStatus('En vivo','ok'));
+    peer.on('connection',c=>{
+      c.on('data',d=>{
+        if(!d||d.t!=='hello')return;
+        const prev=conns.get(c.peer);conns.set(c.peer,{conn:c,name:clean(d.name)||'Invitado'});
+        if(!prev)toast(clean(d.name)+' se unió');
+        c.send({t:'color',c:ptrColor});
+        if(deckHtml)c.send({t:'deck',html:deckHtml});
+        c.send(state());updRoster();
+      });
+      const bye=()=>{if(conns.get(c.peer)?.conn===c){conns.delete(c.peer);updRoster()}};
+      c.on('close',bye);c.on('error',bye);
+    });
+    peer.on('disconnected',()=>{setStatus('Reconectando…','warn');setTimeout(()=>{if(!peer.destroyed)peer.reconnect()},1500)});
+    peer.on('error',e=>{
+      if(e.type==='unavailable-id'){setStatus('Recuperando sala…','warn');peer.destroy();setTimeout(openPeer,3000)}
+      else if(['network','server-error','socket-error','socket-closed'].includes(e.type))setStatus('Sin conexión','err');
+      else console.warn('peer',e.type,e);
+    });
+    // drop attendees whose connection silently died
+    setInterval(()=>{let ch=false;conns.forEach((c,id)=>{if(!c.conn.open){conns.delete(id);ch=true}});if(ch)updRoster()},5000);
+  }
+  renderBar();
+}
+
+/* ======================================================= ATTENDEE */
+function attendee(){
+  $('#attForm').hidden=false;stage.classList.add('follow');
+  $('#aName').value=store.get('name')||'';$('#aName').focus();
+  let conn=null,retryT=0,lastMsg=0,target=null;
+
+  $('#attForm').onsubmit=e=>{
+    e.preventDefault();myName=clean($('#aName').value);if(!myName)return;store.set('name',myName);
+    $('#gate').hidden=true;$('#bar').hidden=false;stage.hidden=false;$('#wait').hidden=false;
+    setPtrColor(ptrColor);renderBar();start();
+  };
+
+  // the attendee follows the presenter: stop wheel / keys from moving their copy
+  overlay.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
+  addEventListener('keydown',e=>{if(!e.target.closest('input'))e.preventDefault()});
+
+  function applyState(){
+    if(!target||!deckReady)return;
+    const w=win();
+    if(target.rv&&w.Reveal){try{const r=target.rv;w.Reveal.slide(r.h,r.v,r.f)}catch(e){}}
+    else if(target.i>=0)gotoIndex(target.i);
+    if(target.sc)applyScroll(target.sc);
+  }
+  onDeckLoad=()=>{
+    // decks often initialise on the next frame: retry until the slide index is readable
+    let n=0;const t=setInterval(()=>{applyState();if(++n>25||(target&&getIndex().i===target.i))clearInterval(t)},120);
+  };
+
+  function onData(d){
+    lastMsg=Date.now();if(!d||typeof d!=='object')return;
+    switch(d.t){
+      case 'deck':if(typeof d.html==='string')loadDeck(d.html);break;
+      case 'state':target=d;applyState();break;
+      case 'roster':presName=clean(d.pres);roster=(d.list||[]).map(a=>({id:a.id,name:clean(a.name)}));renderBar();break;
+      case 'color':if(/^#[0-9a-f]{6}$/i.test(d.c))setPtrColor(d.c);break;
+      case 'ptr':if(deckReady)showPtr(d);break;
+      case 'ptroff':hidePtr();break;
+      case 'click':if(!deckReady)break;{const el=find(d.p),w=win();
+        if(el)el.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true,view:w}));ripple(d);showPtr(d)}break;
+      case 'key':if(deckReady&&getIndex().i<0)press(d.key,d.code);break;
+      case 'scroll':if(deckReady)applyScroll(d.sc);break;
+    }
+  }
+  function connect(){
+    clearTimeout(retryT);
+    try{conn&&conn.close()}catch(e){}
+    const c=peer.connect(PREFIX+ROOM,{reliable:true});conn=c;
+    c.on('open',()=>{lastMsg=Date.now();setStatus('Conectado','ok');c.send({t:'hello',name:myName})});
+    c.on('data',d=>{if(c===conn)onData(d)});
+    c.on('close',()=>{if(c===conn){setStatus('Reconectando…','warn');retry()}});
+    c.on('error',()=>{if(c===conn)retry()});
+  }
+  function retry(){clearTimeout(retryT);retryT=setTimeout(()=>{if(peer.destroyed)return;if(peer.disconnected)peer.reconnect();else connect()},3000)}
+  function start(){
+    setStatus('Conectando…','warn');
+    peer=new Peer({debug:1});
+    peer.on('open',connect);
+    peer.on('disconnected',()=>{setStatus('Reconectando…','warn');retry()});
+    peer.on('error',e=>{
+      if(e.type==='peer-unavailable'){setStatus('Esperando al presentador…','warn');$('#wait').textContent='Esperando a que el presentador se conecte…';retry()}
+      else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){setStatus('Sin conexión','err');retry()}
+      else console.warn('peer',e.type,e);
+    });
+    // heartbeat watchdog: presenter sends state every 2 s
+    setInterval(()=>{if(conn&&conn.open&&Date.now()-lastMsg>9000){setStatus('Reconectando…','warn');connect()}},2000);
+  }
+}
+
+/* ---------- shared ---------- */
+$('#fsBtn').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else stage.requestFullscreen?.()};
+addEventListener('resize',hidePtr);
+if(typeof Peer==='undefined'){document.body.innerHTML='<p style="padding:40px">No se pudo cargar PeerJS (revisa tu conexión o bloqueadores).</p>'}
+else if(PRES)presenter();else attendee();
+})();
+</script>
+</body>
+</html>
