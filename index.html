@@ -68,18 +68,11 @@ button,input{font:inherit;color:inherit}
 /* ---------- stage ---------- */
 #stage{position:fixed;top:94px;left:0;right:0;bottom:0;background:#000}
 #box{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0}
-#deck{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+#deck,#mirror{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
 #overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #stage.follow #overlay{pointer-events:auto;cursor:default}
 #stage:fullscreen{top:0}
-#live{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:1}
 body.notabs #stage{top:56px}
-#livePrompt{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:26;display:flex;align-items:center;gap:14px;
-  background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--err);border-radius:12px;padding:12px 14px 12px 16px;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:calc(100% - 28px)}
-#livePrompt p{color:var(--ink)}#livePrompt p span{color:var(--muted);display:block;font-size:12px}
-.btn.rec{background:var(--err);border-color:var(--err);color:#fff;font-weight:700}
-.btn.rec::before{content:"● "}
-#liveBtn.on{border-color:var(--err);color:#ff8a8d}
 #wait{position:absolute;inset:0;z-index:2;display:grid;place-items:center;color:var(--muted);font-size:16px;background:var(--bg);text-align:center;padding:20px}
 #ptr{position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;
   background:radial-gradient(circle,#fff 0 18%,var(--ptr) 45%,color-mix(in srgb,var(--ptr) 40%,transparent) 75%);
@@ -143,7 +136,6 @@ body.notabs #stage{top:56px}
     <button class="btn" id="takeBtn" hidden title="Stop the current presenter and present yourself">Take back control</button>
     <button class="whenHost btn" id="lobbyBtn" hidden title="When on, you approve everyone who joins">🔒 Approve joins: OFF</button>
     <button class="whenHost btn pri" id="copyLink" hidden>Copy link</button>
-    <button class="whenPres btn" id="liveBtn" hidden title="Stream exactly what you see to everyone">● Go live</button>
     <button class="btn" id="fsBtn" title="Full screen">⛶</button>
     <span id="status" class="status">Connecting…</span>
   </div>
@@ -154,14 +146,15 @@ body.notabs #stage{top:56px}
 <main id="stage" hidden>
   <div id="box">
     <iframe id="deck" allow="fullscreen; autoplay; clipboard-write" title="Presentation"></iframe>
+    <!-- viewers: a script-free mirror of the presenter's page -->
+    <iframe id="mirror" sandbox="allow-same-origin" title="Presentation" srcdoc="<!DOCTYPE html><html><head></head><body></body></html>" hidden></iframe>
     <div id="overlay"><div id="ptr"></div></div>
   </div>
-  <video id="live" autoplay playsinline muted hidden></video>
   <div id="wait">Waiting for the presentation…</div>
 </main>
 
 <div id="reqs"></div>
-<div id="livePrompt" hidden><p>Go live so everyone sees exactly your screen<span>Windows, menus, animations — anything in the presentation area. Pick “This tab” when asked.</span></p><button class="btn rec" id="livePromptBtn">Go live</button></div>
+
 <div id="menu" hidden></div>
 
 <section id="gate">
@@ -220,10 +213,10 @@ const ROOM=(qs.get('room')||'').replace(/[^a-zA-Z0-9]/g,'');
 const HOST=!ROOM;
 const PREFIX='scenedeck-';
 const COLORS=['#ff3b6b','#ff8a1e','#ffe14d','#2ee67a','#2ec5ff','#8b5cff','#ffffff'];
-const DRIVER=['state','ptr','ptroff','click','key','scroll','color','storage'];
+const DRIVER=['state','ptr','ptroff','click','color','snap','mut','cv'];
 const store={get:k=>{try{return localStorage.getItem('ld.'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('ld.'+k,v);return true}catch(e){return false}}};
 
-const frame=$('#deck'),stage=$('#stage'),overlay=$('#overlay'),ptr=$('#ptr');
+const frame=$('#deck'),mframe=$('#mirror'),stage=$('#stage'),overlay=$('#overlay'),ptr=$('#ptr');
 
 /* ---------- shared state ---------- */
 let peer=null,myId='',myName='',myColor=store.get('color')||COLORS[0],laser=true;
@@ -234,7 +227,7 @@ const decks=new Map();let deckOrder=[],activeId=null,loadedId=null,deckReady=fal
    deck's relative links to images, JSON, CSS, JS… resolve as they would next to it on disk. */
 const bundles=new Map();
 const BASE=location.pathname.replace(/[^/]*$/,''),ROLE=HOST?'h':'a';
-const swReady=('serviceWorker' in navigator&&window.caches)?navigator.serviceWorker.register(BASE+'sw.js').then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
+const swReady=('serviceWorker' in navigator&&window.caches)?Promise.race([navigator.serviceWorker.register(BASE+'sw.js').then(()=>navigator.serviceWorker.ready),new Promise(r=>setTimeout(()=>r(null),6000))]).catch(()=>null):Promise.resolve(null);
 function canon(p){return String(p).replace(/\\/g,'/').split('/').filter(x=>x&&x!=='.').map(x=>{try{x=decodeURIComponent(x)}catch(e){}return encodeURIComponent(x.toLowerCase())}).join('/')}
 const vurl=(bid,p)=>BASE+'v/'+ROLE+'/'+bid+'/'+canon(p);
 const cacheName=bid=>'sd'+ROLE+'-'+bid;
@@ -245,16 +238,23 @@ const baseName=p=>String(p).split('/').pop().replace(/\.html?$/i,'');
 async function storeBundle(bid,files){
   const sw=await swReady;if(!sw)return false;
   try{const c=await caches.open(cacheName(bid));
-    await Promise.all(files.map(f=>c.put(location.origin+vurl(bid,f.p),new Response(f.b,{headers:{'Content-Type':f.t||mime(f.p)}}))));
+    await Promise.all(files.map(f=>c.put(location.origin+vurl(bid,f.p),new Response(/\.html?$/i.test(f.p)?withShim(dec(f.b)):f.b,{headers:{'Content-Type':f.t||mime(f.p)}}))));
     if(!HOST)store.set('ab.'+bid,String(Date.now()));return true}catch(e){console.warn('cache',e);return false}
 }
-function putBundle(bid,files,stored){
-  const b={files,ok:stored?true:undefined};bundles.set(bid,b);
-  if(!stored)storeBundle(bid,files).then(ok=>{b.ok=ok;syncDeck()});
+// viewers only get a bundle's assets (the mirror needs them); whoever presents also gets the HTML
+function putBundle(bid,files,stored,full){
+  let b=bundles.get(bid);
+  if(!b){b={files:[],ok:stored?true:undefined,full:!!full};bundles.set(bid,b)}
+  const have=new Set(b.files.map(f=>canon(f.p)));files.forEach(f=>{if(!have.has(canon(f.p)))b.files.push(f)});
+  if(full||HOST)b.full=true;
+  if(!stored){const was=b.ok;b.ok=undefined;storeBundle(bid,files).then(ok=>{b.ok=ok||!!was;syncDeck()})}
 }
+const entrySet=bid=>new Set([...decks.values()].filter(d=>d.bundle===bid).map(d=>canon(d.entry)));
+function bundleFor(bid,full){const b=bundles.get(bid);if(!b)return null;const ent=entrySet(bid);
+  return{t:'bundle',id:bid,full:!!full,files:full?b.files:b.files.filter(f=>!ent.has(canon(f.p)))}}
 function gcBundles(){const used=new Set([...decks.values()].map(d=>d.bundle));
   [...bundles.keys()].forEach(bid=>{if(!used.has(bid)){bundles.delete(bid);try{caches.delete(cacheName(bid))}catch(e){}store.set('ab.'+bid,'')}})}
-function validFiles(files){return Array.isArray(files)&&files.length&&files.length<5000&&files.every(f=>f&&typeof f.p==='string'&&f.b instanceof ArrayBuffer)}
+function validFiles(files){return Array.isArray(files)&&files.length<5000&&files.every(f=>f&&typeof f.p==='string'&&f.b instanceof ArrayBuffer)}
 let token=store.get('token');if(!token){token=rid();store.set('token',token)}
 const amP=()=>!!presenterId&&presenterId===myId;
 
@@ -354,7 +354,7 @@ function tabPointerDown(e,el){
 function sameSet(a,b){return a.length===b.length&&a.every(x=>b.includes(x))}
 function reorderReq(order){
   if(HOST){if(sameSet(order,deckOrder)){deckOrder=order;pushDecks()}}
-  else{deckOrder=order;if(conn&&conn.open)conn.send({t:'reorder',order})}
+  else{deckOrder=order;out(conn,{t:'reorder',order})}
   tabsDirty=false;renderTabs();
 }
 
@@ -362,15 +362,6 @@ function reorderReq(order){
 const doc=()=>{try{return frame.contentDocument}catch(e){return null}};
 const win=()=>frame.contentWindow;
 const ACT=/(^|\s)(active|present|current|is-active|is-current)(\s|$)/;
-function getIndex(){
-  const d=doc(),w=win();if(!d||!d.body)return{i:-1};
-  try{if(w.Reveal&&w.Reveal.getIndices&&w.Reveal.isReady&&w.Reveal.isReady())return{i:0,rv:w.Reveal.getIndices()}}catch(e){}
-  for(const sel of ['.slide','section','.step','[data-slide]','.page']){
-    const list=d.querySelectorAll(sel);if(list.length<2)continue;
-    for(let i=0;i<list.length;i++)if(ACT.test(list[i].getAttribute('class')||''))return{i,n:list.length};
-  }
-  return{i:-1};
-}
 const KC={ArrowRight:39,ArrowLeft:37,ArrowUp:38,ArrowDown:40,PageDown:34,PageUp:33,Home:36,End:35,' ':32,Enter:13};
 function press(key,code){
   const d=doc(),w=win();if(!d)return;
@@ -378,30 +369,6 @@ function press(key,code){
   const init={key,code:code||key,keyCode:KC[key]||0,which:KC[key]||0,bubbles:true,cancelable:true,view:w};
   t.dispatchEvent(new w.KeyboardEvent('keydown',init));t.dispatchEvent(new w.KeyboardEvent('keyup',init));
 }
-function gotoIndex(target){
-  for(let k=0;k<300;k++){
-    const cur=getIndex().i;if(cur<0||cur===target)return;
-    const fwd=target>cur;press(fwd?'ArrowRight':'ArrowLeft');
-    if(getIndex().i===cur){press(fwd?'PageDown':'PageUp');if(getIndex().i===cur)return}
-  }
-}
-function pathOf(el){
-  const d=doc();const parts=[];
-  while(el&&el.nodeType===1&&el!==d.body&&el!==d.documentElement){
-    const p=el.parentElement;if(!p)break;
-    parts.unshift(':nth-child('+(Array.prototype.indexOf.call(p.children,el)+1)+')');el=p;
-  }
-  return parts.length?'body>'+parts.join('>'):'body';
-}
-function find(path){try{return path?doc().querySelector(path):null}catch(e){return null}}
-function scrollState(){const d=doc();if(!d)return null;const s=d.scrollingElement||d.documentElement;
-  const mx=s.scrollWidth-s.clientWidth,my=s.scrollHeight-s.clientHeight;
-  return{sx:mx>0?s.scrollLeft/mx:0,sy:my>0?s.scrollTop/my:0}}
-function applyScroll(st){const d=doc();if(!d||!st)return;const s=d.scrollingElement||d.documentElement;
-  s.scrollLeft=st.sx*(s.scrollWidth-s.clientWidth);s.scrollTop=st.sy*(s.scrollHeight-s.clientHeight)}
-/* the deck's own saved settings (language, theme…) live in this origin's localStorage */
-function storageSnap(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('ld.'))o[k]=localStorage.getItem(k)}}catch(e){}return o}
-function writeStorage(s){if(s&&typeof s==='object')try{Object.keys(s).forEach(k=>{if(!k.startsWith('ld.')&&typeof s[k]==='string')localStorage.setItem(k,s[k])})}catch(e){}}
 
 /* Followers render the deck at the presenter's exact viewport size and scale it to fit,
    so the layout is identical and the pointer is a plain fraction of that viewport. */
@@ -415,7 +382,7 @@ function fit(){
 }
 addEventListener('resize',fit);document.addEventListener('fullscreenchange',fit);
 function ptrMsg(e){const w=win();return{t:'ptr',nx:e.clientX/w.innerWidth,ny:e.clientY/w.innerHeight}}
-function ptrXY(m){return[m.nx*frame.clientWidth,m.ny*frame.clientHeight]}
+function ptrXY(m){const b=$('#box');return[m.nx*b.offsetWidth,m.ny*b.offsetHeight]}
 function showPtr(m){const[x,y]=ptrXY(m);ptr.style.transform=`translate(${x}px,${y}px) scale(${1/boxK})`;ptr.classList.add('on')}
 function hidePtr(){ptr.classList.remove('on')}
 function ripple(m){const[x,y]=ptrXY(m);const r=document.createElement('div');r.className='ripple';const z=22/boxK;
@@ -424,7 +391,11 @@ function ripple(m){const[x,y]=ptrXY(m);const r=document.createElement('div');r.c
 
 /* Inside an about:srcdoc frame, history.replaceState('#3') throws a SecurityError and
    breaks decks that keep the slide number in the URL. Run before any deck script. */
-const SHIM='<script>(function(){var h=history;["replaceState","pushState"].forEach(function(k){var o=h[k];h[k]=function(){try{return o.apply(h,arguments)}catch(e){}}})})();<\/script>';
+// Runs first in the presenter's deck: tolerate history calls in srcdoc, note CSS rules added from
+// script (so the mirror can copy them) and keep WebGL canvases readable for the mirror.
+const SHIM='<script>(function(){var h=history;["replaceState","pushState"].forEach(function(k){var o=h[k];h[k]=function(){try{return o.apply(h,arguments)}catch(e){}}});'+
+ 'var D=window.__sdCss=new Set(),P=CSSStyleSheet.prototype;["insertRule","deleteRule","replaceSync","addRule","removeRule"].forEach(function(k){var o=P[k];if(!o)return;P[k]=function(){var r=o.apply(this,arguments);try{if(this.ownerNode)D.add(this.ownerNode)}catch(e){}return r}});'+
+ 'var g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,a){if(/webgl/i.test(String(t))){a=Object.assign({},a||{},{preserveDrawingBuffer:true})}return g.call(this,t,a)}})();<\/script>';
 function withShim(html){
   if(/<head[^>]*>/i.test(html))return html.replace(/<head[^>]*>/i,m=>m+SHIM);
   if(/<html[^>]*>/i.test(html))return html.replace(/<html[^>]*>/i,m=>m+SHIM);
@@ -433,13 +404,21 @@ function withShim(html){
 function waitMsg(t){const w=$('#wait');if(t==null){w.hidden=true}else{w.textContent=t;w.hidden=false}}
 let loadSeq=0;
 function syncDeck(){
+  if(!amP()){
+    if(loadedId!==null||frame.getAttribute('src')){loadedId=null;deckReady=false;stopRecorder();frame.removeAttribute('src');frame.srcdoc=''}
+    frame.hidden=true;mframe.hidden=false;
+    if(!$('#ended').hidden)return;
+    if(!activeId)waitMsg('No presentation yet.');else if(!M.d)waitMsg('Waiting for the presentation…');else waitMsg(null);
+    return;
+  }
+  frame.hidden=false;mframe.hidden=true;
   if(!activeId||!decks.has(activeId)){if(loadedId!==null){loadedId=null;deckReady=false;frame.removeAttribute('src');frame.srcdoc=''}
     if(!$('#ended').hidden)return;waitMsg(amP()?'No presentation yet. Click “+ Add HTML” to load one.':'No presentation yet.');return}
   const d=decks.get(activeId),b=bundles.get(d.bundle);
   if(activeId===loadedId)return;
-  if(!b||b.ok===undefined){waitMsg('Loading presentation…');return}
-  loadedId=activeId;deckReady=false;waitMsg(null);hidePtr();
-  frame.onload=()=>{deckReady=true;hookDeck();if(!amP())followAfterLoad();else{lastIdx=null;try{win().focus()}catch(e){}}};
+  if(!b||!b.full||b.ok===undefined){waitMsg('Loading presentation…');return}
+  loadedId=activeId;deckReady=false;waitMsg(null);hidePtr();stopRecorder();
+  frame.onload=()=>{deckReady=true;hookDeck();lastIdx=null;startRecorder();try{win().focus()}catch(e){}};
   if(b.ok){frame.removeAttribute('srcdoc');frame.src=vurl(d.bundle,d.entry)+'?sd='+(++loadSeq)}
   else{ // no service worker (old browser / some private modes): the HTML alone still works
     const f=b.files.find(x=>canon(x.p)===canon(d.entry));frame.removeAttribute('src');frame.srcdoc=f?withShim(dec(f.b)):'';
@@ -449,66 +428,237 @@ function syncDeck(){
 /* ---------- driving (whoever presents) ---------- */
 function drive(m){
   if(!amP())return;
-  if(HOST){if(m.t==='state')lastState=m;if(m.t==='color')curColor=m.c;broadcast(m)}
-  else if(conn&&conn.open)try{conn.send(m)}catch(e){}
+  if(HOST){if(m.to){sendTo(m.to,m);return}if(m.t==='state')lastState=m;if(m.t==='color')curColor=m.c;broadcast(m)}
+  else out(conn,m);
 }
-function stateMsg(){const s=getIndex(),w=win(),d=doc();
-  return{t:'state',d:loadedId,i:s.i,rv:s.rv,sc:scrollState(),vw:w?w.innerWidth:0,vh:w?w.innerHeight:0,lg:d&&d.documentElement?d.documentElement.lang:''}}
+function stateMsg(){const w=win();return{t:'state',d:loadedId,vw:w?w.innerWidth:0,vh:w?w.innerHeight:0}}
 function hookDeck(){
   const d=doc();if(!d)return;
   let q=null,raf=0;
   d.addEventListener('mousemove',e=>{if(!amP()||!laser)return;q=e;if(!raf)raf=requestAnimationFrame(()=>{raf=0;const m=ptrMsg(q);showPtr(m);drive(m)})},true);
   d.documentElement.addEventListener('mouseleave',()=>{if(!amP())return;hidePtr();drive({t:'ptroff'})});
-  d.addEventListener('click',e=>{if(!e.isTrusted||!amP())return;const m=ptrMsg(e);m.t='click';m.p=pathOf(e.target);drive(m);if(laser)ripple(m)},true);
-  d.addEventListener('keydown',e=>{if(e.isTrusted&&amP())drive({t:'key',key:e.key,code:e.code})},true);
-  let st=0;d.addEventListener('scroll',()=>{if(!amP()||st)return;st=setTimeout(()=>{st=0;drive({t:'scroll',sc:scrollState()})},80)},true);
+  d.addEventListener('click',e=>{if(!e.isTrusted||!amP())return;const m=ptrMsg(e);m.t='click';drive(m);if(laser)ripple(m)},true);
 }
-let lastIdx=null,lastStore='';
-setInterval(()=>{if(!amP()||!deckReady)return;const m=stateMsg();const k=JSON.stringify([m.d,m.i,m.rv,m.vw,m.vh,m.lg]);if(k!==lastIdx){lastIdx=k;drive(m)}},200);
+let lastIdx=null;
+setInterval(()=>{if(!amP()||!deckReady)return;const m=stateMsg();const k=[m.d,m.vw,m.vh].join();if(k!==lastIdx){lastIdx=k;drive(m)}},250);
 setInterval(()=>{if(amP()&&deckReady)drive(stateMsg())},2000);
-setInterval(()=>{if(!amP())return;const s=JSON.stringify(storageSnap());if(s!==lastStore){lastStore=s;drive({t:'storage',s:JSON.parse(s)})}},1000);
 // keys pressed while focus is on the bar still drive the deck; followers can't move their copy
 addEventListener('keydown',e=>{
   if(e.target.closest('input,textarea')||!$('#modal').hidden)return;
   if(!amP()){if(!$('#bar').hidden)e.preventDefault();return}
   if(!deckReady)return;
   if(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','PageDown','PageUp','Home','End',' '].includes(e.key)){
-    e.preventDefault();press(e.key,e.code);drive({t:'key',key:e.key,code:e.code});try{win().focus()}catch(x){}}
+    e.preventDefault();press(e.key,e.code);try{win().focus()}catch(x){}}
 });
 overlay.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
 
-/* ---------- following (everyone else) ---------- */
-let target=null,lgMiss=0,lastReload=0;
-function applyState(){
-  if(!target||amP())return;
-  if(target.vw&&target.vh&&(target.vw!==vw||target.vh!==vh)){vw=target.vw;vh=target.vh;fit()}
-  if(!deckReady||target.d!==loadedId)return;
-  const w=win();
-  if(target.rv&&w.Reveal){try{const r=target.rv;w.Reveal.slide(r.h,r.v,r.f)}catch(e){}}
-  else if(target.i>=0)gotoIndex(target.i);
-  if(target.sc)applyScroll(target.sc);
+/* ======================================================= MIRROR
+   The presenter's page is copied as it is: its DOM is serialized once (snapshot) and every change
+   is sent as it happens (MutationObserver), plus form values, scroll positions, CSS rules added
+   from script, and the pixels of <canvas> elements (WebGL/2D), which are not part of the DOM.
+   Viewers rebuild that page in a sandboxed frame where no script runs, so what they see is
+   exactly the presenter's current state: windows, menus, panels, whatever the app shows. */
+const HTMLNS='http://www.w3.org/1999/xhtml';
+let target=null;
+/* ---------- recorder (presenter) ---------- */
+const Rc={ids:new WeakMap(),next:1,doc:null,mo:null,recs:[],t:0,vals:new Map(),cv:new Map(),timers:[]};
+const known=n=>Rc.ids.has(n);
+function nid(n){let i=Rc.ids.get(n);if(!i){i=Rc.next++;Rc.ids.set(n,i)}return i}
+function styleRules(el){try{return [...el.sheet.cssRules].map(r=>r.cssText).join('\n')}catch(e){return null}}
+function ser(n){
+  if(n.nodeType===3)return{i:nid(n),k:3,v:n.data};
+  if(n.nodeType===8)return{i:nid(n),k:8,v:n.data};
+  if(n.nodeType!==1)return null;
+  const tag=n.localName;
+  if(tag==='script'||tag==='noscript'||tag==='template')return{i:nid(n),k:8,v:''}; // keeps the place, never runs
+  const o={i:nid(n),k:1,g:n.tagName,a:{}};
+  if(n.namespaceURI!==HTMLNS)o.ns=n.namespaceURI;
+  for(const at of n.attributes){if(!/^on/i.test(at.name))o.a[at.name]=at.value}
+  if(tag==='input'||tag==='textarea'||tag==='select'){o.v=n.value;if(n.type==='checkbox'||n.type==='radio')o.ck=n.checked;Rc.vals.set(n,o.v+'|'+o.ck)}
+  if(tag==='style'&&!n.textContent.trim()){const r=styleRules(n);if(r)o.css=r}
+  if(n.scrollTop||n.scrollLeft)o.st=[n.scrollLeft,n.scrollTop];
+  o.c=[];for(const ch of n.childNodes){const x=ser(ch);if(x)o.c.push(x)}
+  return o;
 }
-function langCheck(){
-  if(!target||!deckReady||amP()||target.d!==loadedId)return;
-  const d=doc();
-  if(target.lg&&d&&d.documentElement&&d.documentElement.lang!==target.lg){
-    if(++lgMiss>=3&&Date.now()-lastReload>10000){lgMiss=0;lastReload=Date.now();loadedId=null;syncDeck()}
-  }else lgMiss=0;
+function viewersNow(){return HOST?(conns&&[...conns.values()].some(c=>c.ok)):true}
+function makeSnap(to){
+  const d=Rc.doc;if(!d||!d.documentElement)return null;const se=d.scrollingElement||d.documentElement,w=win();
+  Rc.vals=new Map();
+  const m={t:'snap',d:loadedId,vw:w.innerWidth,vh:w.innerHeight,sx:se.scrollLeft,sy:se.scrollTop,root:ser(d.documentElement)};
+  if(to)m.to=to;
+  Rc.cv.forEach(c=>c.last=0); // resend canvas pixels after a snapshot
+  return m;
 }
-function followAfterLoad(){let n=0;const t=setInterval(()=>{applyState();if(++n>25||(target&&getIndex().i===target.i))clearInterval(t)},120)}
+function sendSnap(to){if(!amP()||!deckReady||!Rc.doc)return;const m=makeSnap(to);if(m)drive(m)}
+function startRecorder(){
+  stopRecorder();const d=doc();if(!d)return;Rc.doc=d;
+  Rc.mo=new MutationObserver(recs=>{Rc.recs.push(...recs);if(!Rc.t)Rc.t=setTimeout(flush,40)});
+  Rc.mo.observe(d,{childList:true,attributes:true,characterData:true,subtree:true});
+  const ev=()=>{if(!Rc.t)Rc.t=setTimeout(flush,30)};
+  d.addEventListener('input',ev,true);d.addEventListener('change',ev,true);
+  let sc=0;d.addEventListener('scroll',e=>{if(sc)return;sc=setTimeout(()=>{sc=0;sendScroll(e.target)},60)},true);
+  Rc.timers.push(setInterval(()=>{if(Rc.doc)flush()},400));   // values set from script, CSS rules
+  Rc.timers.push(setInterval(canvasTick,120));
+  setTimeout(()=>sendSnap(),60);
+}
+function stopRecorder(){if(Rc.mo)Rc.mo.disconnect();Rc.mo=null;Rc.doc=null;Rc.recs=[];clearTimeout(Rc.t);Rc.t=0;Rc.timers.forEach(clearInterval);Rc.timers=[];Rc.cv=new Map()}
+function sendScroll(t){const d=Rc.doc;if(!d)return;const el=(t===d||t===d.documentElement||t===d.body)?(d.scrollingElement||d.documentElement):t;
+  const id=el===(d.scrollingElement||d.documentElement)?0:Rc.ids.get(el);if(id===undefined)return;
+  drive({t:'mut',d:loadedId,o:[['s',id,el.scrollLeft,el.scrollTop]]})}
+function flush(){
+  clearTimeout(Rc.t);Rc.t=0;const d=Rc.doc;if(!d||!amP())return;
+  const recs=Rc.recs;Rc.recs=[];
+  const adds=new Set(),ops=[],attrs=new Map(),texts=new Set();
+  for(const r of recs){
+    if(r.type==='childList'){r.removedNodes.forEach(n=>{if(known(n)&&known(r.target))ops.push(['r',Rc.ids.get(n)])});r.addedNodes.forEach(n=>adds.add(n))}
+    else if(r.type==='attributes'){if(known(r.target)){let s=attrs.get(r.target);if(!s)attrs.set(r.target,s=new Set());s.add(r.attributeName)}}
+    else if(r.type==='characterData'){if(known(r.target))texts.add(r.target)}
+  }
+  const ins=[...adds].filter(n=>{if(!n.isConnected||n.ownerDocument!==d)return false;
+    for(let a=n.parentNode;a&&a!==d;a=a.parentNode)if(adds.has(a))return false;return true});
+  ins.sort((a,b)=>a.compareDocumentPosition(b)&4?-1:1);
+  for(const n of ins){const par=n.parentNode;if(!known(par)||par.localName==='script'||par.localName==='template')continue;
+    let nx=n.nextSibling;while(nx&&(adds.has(nx)||!known(nx)))nx=nx.nextSibling;
+    const x=ser(n);if(x)ops.push(['i',Rc.ids.get(par),nx?Rc.ids.get(nx):0,x])}
+  attrs.forEach((names,el)=>{if(!el.isConnected)return;names.forEach(nm=>{if(!/^on/i.test(nm))ops.push(['a',Rc.ids.get(el),nm,el.getAttribute(nm)])})});
+  texts.forEach(t=>{if(t.isConnected)ops.push(['t',Rc.ids.get(t),t.data])});
+  // form values and checkboxes (script can change them without any event)
+  d.querySelectorAll('input,textarea,select').forEach(el=>{if(!known(el))return;const k=el.value+'|'+el.checked;
+    if(Rc.vals.get(el)!==k){Rc.vals.set(el,k);ops.push(['v',Rc.ids.get(el),el.value,el.checked])}});
+  // CSS rules added from script (CSS-in-JS)
+  const dirty=win().__sdCss;if(dirty&&dirty.size){dirty.forEach(el=>{if(known(el)){const r=styleRules(el);if(r!=null)ops.push(['css',Rc.ids.get(el),r])}});dirty.clear()}
+  if(ops.length)drive({t:'mut',d:loadedId,o:ops});
+}
+// canvas pixels: a frame whenever the picture changes, scaled down and as WebP (keeps transparency)
+const scratch=document.createElement('canvas');
+function canvasTick(){
+  const d=Rc.doc;if(!d||!amP()||!viewersNow())return;
+  d.querySelectorAll('canvas').forEach(cv=>{
+    if(!known(cv)||!cv.width||!cv.height)return;const r=cv.getBoundingClientRect();if(r.width<4||r.height<4)return;
+    let st=Rc.cv.get(cv);if(!st){st={busy:false,last:0,sig:''};Rc.cv.set(cv,st)}
+    if(st.busy)return;
+    const k=Math.min(1,Math.min(1600,Math.max(r.width,r.height)*(devicePixelRatio||1))/Math.max(cv.width,cv.height));
+    const w=Math.max(1,Math.round(cv.width*k)),h=Math.max(1,Math.round(cv.height*k));
+    scratch.width=w;scratch.height=h;const g=scratch.getContext('2d');g.clearRect(0,0,w,h);
+    try{g.drawImage(cv,0,0,w,h)}catch(e){return}
+    st.busy=true;
+    scratch.toBlob(async b=>{try{if(!b)return;const buf=await b.arrayBuffer();const u=new Uint8Array(buf);
+      let sig=buf.byteLength+':';for(let i=0;i<u.length;i+=Math.max(1,u.length>>6))sig+=u[i].toString(36);
+      if(sig===st.sig&&Date.now()-st.last<5000)return;st.sig=sig;st.last=Date.now();
+      drive({t:'cv',d:loadedId,i:Rc.ids.get(cv),b:buf})}finally{st.busy=false}},'image/webp',0.8);
+  });
+}
+
+/* ---------- renderer (viewers) ---------- */
+const M={ids:new Map(),d:null,ready:false,queue:[],lastAsk:0};
+mframe.addEventListener('load',()=>{M.ready=true;const q=M.queue;M.queue=[];q.forEach(onDriver)});
+const mdoc=()=>{try{return mframe.contentDocument}catch(e){return null}};
+function askSnap(){if(Date.now()-M.lastAsk<2500)return;M.lastAsk=Date.now();
+  if(HOST){if(presenterId&&presenterId!==myId)sendTo(presenterId,{t:'needsnap',to:myId})}else out(conn,{t:'needsnap'})}
+function build(o,D,later){
+  if(o.k===3){const t=D.createTextNode(o.v);M.ids.set(o.i,t);return t}
+  if(o.k===8){const c=D.createComment(o.v||'');M.ids.set(o.i,c);return c}
+  let el;try{el=o.ns?D.createElementNS(o.ns,o.g):D.createElement(o.g)}catch(e){el=D.createElement('span')}
+  for(const k in o.a){try{el.setAttribute(k,o.a[k])}catch(e){}}
+  M.ids.set(o.i,el);
+  if(o.css!=null)el.textContent=o.css;else if(o.c)for(const ch of o.c)el.appendChild(build(ch,D,later));
+  if(o.v!=null||o.ck!=null)later.push(()=>{try{if(o.v!=null)el.value=o.v;if(o.ck!=null)el.checked=o.ck}catch(e){}});
+  if(o.st)later.push(()=>{el.scrollLeft=o.st[0];el.scrollTop=o.st[1]});
+  return el;
+}
+function baseFor(dk){const x=decks.get(dk);return x?location.origin+vurl(x.bundle,x.entry):location.href}
+function applySnap(m){
+  const D=mdoc();if(!M.ready||!D){M.queue.push(m);return}
+  M.ids=new Map();const later=[];
+  const root=build(m.root,D,later);
+  if(root.nodeType!==1)return;
+  let head=root.querySelector('head');if(!head){head=D.createElement('head');root.insertBefore(head,root.firstChild)}
+  const base=D.createElement('base');base.href=baseFor(m.d);head.insertBefore(base,head.firstChild);
+  D.replaceChild(root,D.documentElement);
+  M.d=m.d;if(m.vw&&m.vh&&(m.vw!==vw||m.vh!==vh)){vw=m.vw;vh=m.vh;fit()}
+  requestAnimationFrame(()=>{later.forEach(f=>f());const se=D.scrollingElement||D.documentElement;se.scrollLeft=m.sx||0;se.scrollTop=m.sy||0});
+  waitMsg(null);
+}
+function applyMut(m){
+  const D=mdoc();if(!M.ready||!D){M.queue.push(m);return}
+  if(m.d!==M.d){if(m.d!==undefined)askSnap();return}
+  let miss=false;const later=[];
+  for(const op of m.o||[]){
+    const n=M.ids.get(op[1]);
+    switch(op[0]){
+      case 'r':if(n)n.remove();else miss=true;break;
+      case 'i':{if(!n){miss=true;break}const ref=op[2]?M.ids.get(op[2]):null;if(op[2]&&!ref)miss=true;
+        const node=build(op[3],D,later);try{n.insertBefore(node,ref&&ref.parentNode===n?ref:null)}catch(e){miss=true}break}
+      case 'a':if(!n){miss=true;break}try{op[3]==null?n.removeAttribute(op[2]):n.setAttribute(op[2],op[3])}catch(e){}break;
+      case 't':if(n)n.data=op[2];else miss=true;break;
+      case 'v':if(n){try{n.value=op[2];n.checked=op[3]}catch(e){}}break;
+      case 's':{const el=op[1]===0?(D.scrollingElement||D.documentElement):n;if(el){el.scrollLeft=op[2];el.scrollTop=op[3]}break}
+      case 'css':if(n)n.textContent=op[2];break;
+    }
+  }
+  later.forEach(f=>f());
+  if(miss)askSnap();
+}
+function applyCanvas(m){
+  if(m.d!==M.d)return;const cv=M.ids.get(m.i);if(!cv||!cv.getContext||!m.b)return;
+  createImageBitmap(new Blob([m.b])).then(bm=>{const g=cv.getContext('2d');if(!g)return;g.clearRect(0,0,cv.width,cv.height);g.drawImage(bm,0,0,cv.width,cv.height);bm.close&&bm.close()}).catch(()=>{});
+}
 function onDriver(m){
   if(amP())return;
   switch(m.t){
-    case 'state':target=m;applyState();langCheck();break;
-    case 'ptr':if(deckReady&&!liveIn)showPtr(m);break;
+    case 'snap':applySnap(m);break;
+    case 'mut':applyMut(m);break;
+    case 'cv':applyCanvas(m);break;
+    case 'state':if(m.vw&&m.vh&&(m.vw!==vw||m.vh!==vh)){vw=m.vw;vh=m.vh;fit()}if(m.d!==M.d&&M.d)askSnap();break;
+    case 'ptr':showPtr(m);break;
     case 'ptroff':hidePtr();break;
-    case 'click':if(!deckReady)break;{const el=find(m.p),w=win();
-      if(el)el.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true,view:w}));if(!liveIn){ripple(m);showPtr(m)}}break;
-    case 'key':if(deckReady&&getIndex().i<0)press(m.key,m.code);break;
-    case 'scroll':if(deckReady)applyScroll(m.sc);break;
+    case 'click':ripple(m);showPtr(m);break;
     case 'color':if(/^#[0-9a-f]{6}$/i.test(m.c))setPtrColor(m.c);break;
-    case 'storage':writeStorage(m.s);break;
   }
+}
+
+/* ---------- transport: ordered per connection, big messages in pieces with back-pressure ---------- */
+const CH=60000;
+function out(c,m){
+  if(!c||!c.open)return;
+  if(m.t==='cv'||m.t==='ptr'){ // live-only: drop when the link is busy rather than queue up
+    const dc=c.dataChannel;if(c._busy||(dc&&dc.bufferedAmount>(m.t==='cv'?262144:1048576)))return;try{c.send(m)}catch(e){}return}
+  // files travel on their own lane so slide changes and the mirror never wait behind them
+  if(m.t==='bundle'){c._fq=(c._fq||Promise.resolve()).then(()=>sendNow(c,m)).catch(e=>console.warn('send',e));return}
+  c._q=(c._q||Promise.resolve()).then(()=>sendNow(c,m)).catch(e=>console.warn('send',e));
+}
+async function drain(c){const dc=c.dataChannel;while(c.open&&dc&&dc.bufferedAmount>1048576)await new Promise(r=>setTimeout(r,15))}
+async function sendNow(c,m){
+  const bulk=m.t==='bundle';if(!bulk)c._busy=true;
+  try{
+    if(m.t==='bundle'){
+      for(const f of m.files){const n=Math.max(1,Math.ceil(f.b.byteLength/CH));
+        for(let i=0;i<n;i++){await drain(c);if(!c.open)return;c.send({t:'bc',id:m.id,p:f.p,ty:f.t,i,n,b:f.b.slice(i*CH,(i+1)*CH)})}}
+      await drain(c);c.send({t:'bdone',id:m.id,full:!!m.full});return;
+    }
+    const s=JSON.stringify(m);
+    if(s.length<=CH){await drain(c);c.send(m);return}
+    const k=rid(),n=Math.ceil(s.length/CH);
+    for(let i=0;i<n;i++){await drain(c);if(!c.open)return;c.send({t:'jc',k,i,n,s:s.slice(i*CH,(i+1)*CH)})}
+  }finally{if(!bulk)c._busy=false}
+}
+async function toU8(x){if(!x)return null;if(x instanceof ArrayBuffer)return new Uint8Array(x);if(ArrayBuffer.isView(x))return new Uint8Array(x.buffer,x.byteOffset,x.byteLength);if(x instanceof Blob)return new Uint8Array(await x.arrayBuffer());return null}
+function inbound(c,d,handle){
+  if(d.t==='jc'){const J=c._jc||(c._jc=new Map());let a=J.get(d.k);if(!a)J.set(d.k,a={n:d.n,parts:[],got:0});
+    if(a.parts[d.i]===undefined){a.parts[d.i]=d.s;a.got++}
+    if(a.got===a.n){J.delete(d.k);let o=null;try{o=JSON.parse(a.parts.join(''))}catch(e){}if(o)handle(o)}return}
+  if(d.t==='bc'){const B=c._bc||(c._bc=new Map());let bb=B.get(d.id);if(!bb)B.set(d.id,bb=new Map());
+    let f=bb.get(d.p);if(!f)bb.set(d.p,f={p:String(d.p),t:String(d.ty||''),parts:[]});f.parts[d.i]=d.b;return}
+  if(d.t==='bdone'){const B=c._bc||new Map(),bb=B.get(d.id);B.delete(d.id);
+    // binary pieces may arrive as ArrayBuffer, typed array or Blob depending on the browser
+    const q=c._bq=(c._bq||Promise.resolve()).then(async()=>{
+      const files=[];
+      for(const f of bb?bb.values():[]){const parts=[];for(const x of f.parts){const u=await toU8(x);if(u)parts.push(u)}
+        const len=parts.reduce((n,x)=>n+x.byteLength,0),u=new Uint8Array(len);let o=0;parts.forEach(x=>{u.set(x,o);o+=x.byteLength});
+        files.push({p:f.p,t:f.t,b:u.buffer})}
+      handle({t:'bundle',id:String(d.id),files,full:!!d.full})}).catch(e=>console.warn('bundle',e));
+    return}
+  handle(d);
 }
 
 /* ---------- roles ---------- */
@@ -519,72 +669,18 @@ function applyRoster(m){
   const now=amP();
   if(wasP!==null&&now!==wasP){
     hidePtr();
-    if(now){setPtrColor(myColor);$('#ptrColor').value=myColor;lastIdx=null;lastStore='';drive({t:'color',c:myColor});toast('You are presenting now');try{win().focus()}catch(e){}}
+    if(now){setPtrColor(myColor);$('#ptrColor').value=myColor;lastIdx=null;drive({t:'color',c:myColor});toast('You are presenting now');try{win().focus()}catch(e){}}
     else toast(nameOf(presenterId)+' is presenting');
   }else if(wasP!==null&&!now&&m.prevPresenter!==presenterId&&m.prevPresenter)toast(nameOf(presenterId)+' is presenting');
-  if(wasP&&!now)stopLive();
-  if(now&&!liveStream)$('#livePrompt').hidden=false;
-  if(!now)$('#livePrompt').hidden=true;
+  if(wasP&&!now)stopRecorder();
+  if(now!==wasP&&!now){M.d=null;setTimeout(()=>{if(!amP()&&!M.d)askSnap()},1500)}
   wasP=now;
-  if(liveIn&&liveIn.peer!==presenterId)endLiveIn();
   stage.classList.toggle('follow',!now);
   document.body.classList.toggle('notabs',!now&&!HOST);$('#tabs').hidden=$('#bar').hidden||(!now&&!HOST);
   fit();
   renderBar();renderTabs();syncDeck();
-  if(now)callViewers();
 }
 
-/* ---------- live view: the presenter streams the presentation area as video ----------
-   Viewers then see exactly what the presenter sees (any app, windows, animations), and anyone
-   who joins or comes back gets the current picture at once. Without it, the copy-and-replay
-   sync above is the fallback. */
-let liveStream=null,liveIn=null;const calls=new Map();
-async function goLive(){
-  if(!amP()||liveStream)return;
-  try{
-    const s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30},cursor:'never'},audio:false,
-      preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',monitorTypeSurfaces:'exclude'});
-    const tr=s.getVideoTracks()[0];
-    try{tr.contentHint='detail'}catch(e){}
-    // keep only the presentation area of this tab (Chrome / Edge)
-    if(window.CropTarget&&tr.cropTo){try{await tr.cropTo(await CropTarget.fromElement(stage))}catch(e){console.warn('crop',e)}}
-    tr.addEventListener('ended',stopLive);
-    if(!amP()){s.getTracks().forEach(t=>t.stop());return}
-    liveStream=s;$('#livePrompt').hidden=true;renderLive();callViewers();toast('You are live: everyone sees your screen');
-  }catch(e){toast('Screen sharing was not started')}
-}
-function stopLive(){
-  const was=!!liveStream;
-  if(liveStream){liveStream.getTracks().forEach(t=>t.stop());liveStream=null}
-  calls.forEach(c=>{try{c.close()}catch(e){}});calls.clear();renderLive();
-  if(was&&amP()){$('#livePrompt').hidden=false;toast('Live view stopped')}
-}
-function renderLive(){const b=$('#liveBtn');b.textContent=liveStream?'● LIVE':'● Go live';b.classList.toggle('on',!!liveStream)}
-function viewerIds(){const v=new Set(roster.map(a=>a.id));if(host.id)v.add(host.id);v.delete(myId);return v}
-function callViewers(){
-  if(!liveStream||!amP()||!peer||peer.destroyed)return;
-  const want=viewerIds();
-  calls.forEach((c,id)=>{const st=c.peerConnection&&c.peerConnection.iceConnectionState;
-    if(!want.has(id)||st==='failed'||st==='closed'){try{c.close()}catch(e){}calls.delete(id)}});
-  want.forEach(id=>{if(calls.has(id))return;
-    const c=peer.call(id,liveStream,{metadata:{sd:1}});if(!c)return;calls.set(id,c);
-    const gone=()=>{if(calls.get(id)===c)calls.delete(id)};c.on('close',gone);c.on('error',gone);
-    setTimeout(()=>{try{const snd=c.peerConnection.getSenders().find(x=>x.track&&x.track.kind==='video');const pr=snd.getParameters();
-      if(!pr.encodings||!pr.encodings.length)pr.encodings=[{}];pr.encodings[0].maxBitrate=2500000;pr.degradationPreference='maintain-resolution';snd.setParameters(pr)}catch(e){}},2000)});
-}
-setInterval(callViewers,4000);
-function endLiveIn(){if(liveIn){try{liveIn.close()}catch(e){}}liveIn=null;const v=$('#live');v.hidden=true;v.srcObject=null}
-function acceptCalls(p){
-  p.on('call',c=>{
-    if(amP()||(c.peer!==presenterId&&c.peer!==host.id)){try{c.close()}catch(e){}return}
-    c.answer();
-    c.on('stream',st=>{if(liveIn&&liveIn!==c)try{liveIn.close()}catch(e){}liveIn=c;const v=$('#live');v.srcObject=st;v.hidden=false;v.play().catch(()=>{});hidePtr()});
-    const end=()=>{if(liveIn===c)endLiveIn()};c.on('close',end);c.on('error',end);
-    const pc=c.peerConnection;if(pc)pc.addEventListener('iceconnectionstatechange',()=>{if(['failed','closed'].includes(pc.iceConnectionState))end()});
-  });
-}
-$('#liveBtn').onclick=()=>{if(liveStream)stopLive();else goLive()};
-$('#livePromptBtn').onclick=goLive;
 function applyDecks(m){
   const ids=new Set();
   (m.list||[]).forEach(x=>{ids.add(x.id);const d=decks.get(x.id)||{};decks.set(x.id,Object.assign(d,{id:x.id,title:cleanT(x.title),bundle:String(x.bundle),entry:String(x.entry),owner:x.owner,ownerName:clean(x.ownerName)}))});
@@ -656,9 +752,10 @@ $('#addForm').onsubmit=async e=>{
   if(!mBucket.length||!submitGroups(mBucket)){mBucket.length=0;mShow();err.textContent='Choose at least one HTML file (or a folder that has one).';err.hidden=false;return}
   $('#modal').hidden=true;
 };
-function addBundleReq(files,entries){if(HOST)addBundle(files,entries,myId,myName);else if(conn&&conn.open)conn.send({t:'addbundle',files,entries})}
-function chooseDeck(id){if(id===activeId)return;if(HOST){activeId=id;target=null;pushDecks()}else if(conn&&conn.open)conn.send({t:'setactive',id})}
-function removeDeckReq(id){if(HOST)removeDeck(id);else if(conn&&conn.open)conn.send({t:'removedeck',id})}
+function addBundleReq(files,entries){if(HOST){addBundle(files,entries,myId,myName);return}
+  if(!conn||!conn.open)return;const bid=rid().slice(0,8);putBundle(bid,files,false,true);out(conn,{t:'bundle',id:bid,files,full:true});conn._fq=conn._fq.then(()=>out(conn,{t:'addbundle',id:bid,entries}))}
+function chooseDeck(id){if(id===activeId)return;if(HOST){activeId=id;target=null;pushDecks()}else out(conn,{t:'setactive',id})}
+function removeDeckReq(id){if(HOST)removeDeck(id);else out(conn,{t:'removedeck',id})}
 
 /* ---------- shared controls ---------- */
 $('#ptrColor').oninput=e=>{myColor=e.target.value;store.set('color',myColor);setPtrColor(myColor);drive({t:'color',c:myColor})};
@@ -669,8 +766,8 @@ function endSession(title,text){$('#endTitle').textContent=title;$('#endText').t
 
 /* ======================================================= HOST */
 let conns=null,curColor=myColor,lastState=null;
-function broadcast(m,except){if(!conns)return;conns.forEach((c,id)=>{if(c.ok&&id!==except&&c.conn.open)try{c.conn.send(m)}catch(e){}})}
-function sendTo(id,m){const c=conns&&conns.get(id);if(c&&c.conn.open)try{c.conn.send(m)}catch(e){}}
+function broadcast(m,except){if(!conns)return;conns.forEach((c,id)=>{if(c.ok&&id!==except)out(c.conn,m)})}
+function sendTo(id,m){const c=conns&&conns.get(id);if(c)out(c.conn,m)}
 function rosterMsg(prev){return{t:'roster',host:{id:myId,name:myName},presenter:presenterId,prevPresenter:prev,lobby:lobbyOn,
   list:[...conns.entries()].filter(([,c])=>c.ok).map(([id,c])=>({id,name:c.name,req:!!c.req}))}}
 function pushRoster(prev){const m=rosterMsg(prev);applyRoster(m);broadcast(m);renderReqs()}
@@ -678,11 +775,12 @@ function decksMsg(){return{t:'decks',list:deckOrder.map(id=>{const d=decks.get(i
 function pushDecks(){broadcast(decksMsg());renderTabs();syncDeck();saveDecks()}
 // the list is small; the files themselves stay in this browser's Cache Storage between sessions
 function saveDecks(){store.set('decks',JSON.stringify(deckOrder.map(id=>{const d=decks.get(id);return{title:d.title,bundle:d.bundle,entry:d.entry}})))}
-function addBundle(files,entries,owner,ownerName,quiet){
-  const bid=rid().slice(0,8);putBundle(bid,files);
-  if(!quiet)broadcast({t:'bundle',id:bid,files});
+function addBundle(files,entries,owner,ownerName,quiet,useId){
+  const bid=useId&&!bundles.has(useId)?useId:rid().slice(0,8);putBundle(bid,files,false,true);
   let first=null;
   entries.forEach(en=>{const id=rid().slice(0,6);decks.set(id,{id,title:cleanT(en.title)||'Presentation',bundle:bid,entry:String(en.entry),owner,ownerName});deckOrder.push(id);first=first||id});
+  // the presenter gets everything, viewers only what the mirror needs (no HTML entry files)
+  if(!quiet)conns.forEach((c,id)=>{if(c.ok&&id!==owner)out(c.conn,bundleFor(bid,id===presenterId))});
   if(!quiet){activeId=first;target=null;pushDecks()}
   return first;
 }
@@ -694,23 +792,27 @@ function removeDeck(id){
 async function readBundle(bid){
   try{const c=await caches.open(cacheName(bid)),keys=await c.keys(),pre=BASE+'v/'+ROLE+'/'+bid+'/';
     return await Promise.all(keys.map(async q=>{const r=await c.match(q),path=new URL(q.url).pathname;
-      return{p:path.slice(pre.length).split('/').map(decodeURIComponent).join('/'),t:r.headers.get('Content-Type')||'',b:await r.arrayBuffer()}}))}catch(e){return[]}
+      let b=await r.arrayBuffer();const p=path.slice(pre.length).split('/').map(decodeURIComponent).join('/');
+      if(/\.html?$/i.test(p))b=new TextEncoder().encode(dec(b).replace(SHIM,'')).buffer; // stored with the shim added
+      return{p,t:r.headers.get('Content-Type')||'',b}}))}catch(e){return[]}
 }
 function setPresenter(id){
   const prev=presenterId;if(id===prev)return;presenterId=id;
   const c=conns.get(id);if(c)c.req=false;
   if(prev&&prev!==myId)sendTo(prev,{t:'toast',text:'The host took back control'});
+  if(id!==myId)bundles.forEach((b,bid)=>sendTo(id,bundleFor(bid,true)));
   hidePtr();lastState=null;pushRoster(prev);
 }
 function admit(id){
   const c=conns.get(id);if(!c)return;c.ok=true;c.joinReq=false;approved.add(c.token);
-  c.conn.send({t:'welcome'});
-  c.conn.send({t:'storage',s:storageSnap()});
-  c.conn.send({t:'color',c:presenterId===myId?myColor:curColor});
-  bundles.forEach((b,bid)=>c.conn.send({t:'bundle',id:bid,files:b.files}));
-  c.conn.send(decksMsg());
+  out(c.conn,{t:'welcome'});
+  out(c.conn,{t:'color',c:presenterId===myId?myColor:curColor});
+  out(c.conn,decksMsg());
   pushRoster();
-  if(presenterId===myId&&deckReady)c.conn.send(stateMsg());else if(lastState)c.conn.send(lastState);
+  if(presenterId===myId&&deckReady)out(c.conn,stateMsg());else if(lastState)out(c.conn,lastState);
+  // the current page right away, then the asset files the mirror's images/CSS may use
+  if(presenterId===myId)sendSnap(id);else sendTo(presenterId,{t:'needsnap',to:id});
+  bundles.forEach((b,bid)=>out(c.conn,bundleFor(bid,false)));
   toast(c.name+' joined');
 }
 function drop(id,quiet){
@@ -798,11 +900,11 @@ function hostMain(){
 
   function openPeer(){
     setStatus('Connecting…','warn');
-    peer=new Peer(myId,{debug:1});acceptCalls(peer);
+    peer=new Peer(myId,{debug:1});
     peer.on('open',()=>setStatus('Live','ok'));
+    const upl=new Map();
     peer.on('connection',c=>{
-      c.on('data',d=>{
-        if(!d||typeof d!=='object')return;
+      c.on('data',raw=>{const y=conns.get(c.peer);if(y&&y.conn===c)y.seen=Date.now();if(raw&&typeof raw==='object')inbound(c,raw,d=>{
         const x=conns.get(c.peer);if(x&&x.conn===c)x.seen=Date.now();
         if(d.t==='hello'){
           const tk=String(d.token||'').slice(0,20),name=clean(d.name)||'Guest';
@@ -821,17 +923,20 @@ function hostMain(){
           case 'request':x.req=true;pushRoster();toast(x.name+' wants to present');break;
           case 'cancelreq':x.req=false;pushRoster();break;
           case 'release':if(isP)setPresenter(myId);break;
-          case 'addbundle':if(isP&&validFiles(d.files)&&Array.isArray(d.entries)&&d.entries.length)addBundle(d.files,d.entries.slice(0,50),c.peer,x.name);break;
+          case 'bundle':if(isP&&validFiles(d.files)&&/^[a-z0-9]{4,12}$/.test(d.id))upl.set(d.id,d.files);break;
+          case 'addbundle':if(isP&&upl.has(d.id)&&Array.isArray(d.entries)&&d.entries.length){const f=upl.get(d.id);upl.delete(d.id);addBundle(f,d.entries.slice(0,50),c.peer,x.name,false,d.id)}break;
+          case 'needsnap':if(presenterId===myId)sendSnap(c.peer);else sendTo(presenterId,{t:'needsnap',to:c.peer});break;
           case 'setactive':if(isP&&decks.has(d.id)){activeId=d.id;target=null;pushDecks()}break;
           case 'removedeck':if(isP&&decks.has(d.id)&&decks.get(d.id).owner===c.peer)removeDeck(d.id);break;
           case 'reorder':if(isP&&Array.isArray(d.order)&&sameSet(d.order,deckOrder)){deckOrder=d.order.slice();pushDecks()}break;
           default:
             if(isP&&DRIVER.includes(d.t)){
-              if(d.t==='state')lastState=d;if(d.t==='color')curColor=d.c;if(d.t==='storage')writeStorage(d.s);
+              if(d.to){if(d.to===myId)onDriver(d);else sendTo(d.to,d);break}
+              if(d.t==='state')lastState=d;if(d.t==='color')curColor=d.c;
               onDriver(d);broadcast(d,c.peer);
             }
         }
-      });
+      })});
       const bye=()=>{const x=conns.get(c.peer);if(x&&x.conn===c)drop(c.peer)};
       c.on('close',bye);c.on('error',bye);
       const pc=c.peerConnection;
@@ -864,8 +969,8 @@ function attendeeMain(){
     $('#gate').hidden=true;$('#bar').hidden=false;document.body.classList.add('notabs');stage.hidden=false;waitMsg('Connecting…');
     renderBar();start();
   };
-  $('#reqBtn').onclick=()=>{const me=roster.find(a=>a.id===myId);if(conn&&conn.open)conn.send({t:me&&me.req?'cancelreq':'request'})};
-  $('#releaseBtn').onclick=()=>{if(conn&&conn.open)conn.send({t:'release'})};
+  $('#reqBtn').onclick=()=>{const me=roster.find(a=>a.id===myId);out(conn,{t:me&&me.req?'cancelreq':'request'})};
+  $('#releaseBtn').onclick=()=>out(conn,{t:'release'});
 
   function onData(d){
     lastMsg=Date.now();if(!d||typeof d!=='object')return;
@@ -875,7 +980,8 @@ function attendeeMain(){
       case 'lobby':setStatus('Waiting to be let in','warn');waitMsg('Waiting for the host to let you in…');break;
       case 'roster':applyRoster(d);break;
       case 'decks':applyDecks(d);break;
-      case 'bundle':if(validFiles(d.files)&&/^[a-z0-9]+$/.test(d.id)){putBundle(d.id,d.files);syncDeck()}break;
+      case 'bundle':if(validFiles(d.files)&&/^[a-z0-9]+$/.test(d.id)){putBundle(d.id,d.files,false,d.full);syncDeck()}break;
+      case 'needsnap':if(amP())sendSnap(d.to);break;
       case 'toast':toast(String(d.text||'').slice(0,120));break;
       case 'kicked':ended=true;endSession('You were removed','The host removed you from this presentation.');break;
       case 'denied':ended=true;endSession('Not let in','The host didn’t let you into this presentation.');break;
@@ -886,14 +992,14 @@ function attendeeMain(){
     try{conn&&conn.close()}catch(e){}
     const c=peer.connect(PREFIX+ROOM,{reliable:true});conn=c;
     c.on('open',()=>{lastMsg=Date.now();setStatus('Connected','ok');c.send({t:'hello',name:myName,token})});
-    c.on('data',d=>{if(c===conn)onData(d)});
+    c.on('data',d=>{if(c!==conn)return;lastMsg=Date.now();if(d&&typeof d==='object')inbound(c,d,onData)});
     c.on('close',()=>{if(c===conn&&!ended){setStatus('Reconnecting…','warn');retry()}});
     c.on('error',()=>{if(c===conn)retry()});
   }
   function retry(){if(ended)return;clearTimeout(retryT);retryT=setTimeout(()=>{if(peer.destroyed)return;if(peer.disconnected)peer.reconnect();else connect()},3000)}
   function start(){
     setStatus('Connecting…','warn');
-    peer=new Peer({debug:1});acceptCalls(peer);
+    peer=new Peer({debug:1});
     peer.on('open',id=>{myId=id;connect()});
     peer.on('disconnected',()=>{if(ended)return;setStatus('Reconnecting…','warn');retry()});
     peer.on('error',e=>{

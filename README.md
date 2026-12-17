@@ -13,18 +13,22 @@ A static page (GitHub Pages) for presenting an HTML deck to many people at once.
 5. Everything the presenter does is mirrored for everyone: slide changes (keyboard, buttons, dots),
    clicks, scrolling, language, and the pointer as a glowing circle in the chosen color.
 
-## Live view (exactly the same screen for everyone)
-- The presenter clicks **● Go live** and picks **This tab**. The presentation area is streamed as
-  video, so everyone sees exactly what the presenter sees: app windows, menus, animations, video.
-- Anyone who joins, reloads or reconnects gets the current picture right away.
-- Until the presenter goes live (or if they stop sharing), SceneDeck falls back to replaying the
-  presenter's slide changes and clicks on each viewer's own copy.
-- Upload bandwidth: the presenter sends one stream per viewer (about 2.5 Mbps each at most).
+## A mirror of the presenter's page
+- Only the presenter runs the presentation. Everyone else gets a **mirror**: the presenter's page
+  (its DOM) is copied once and then every change is sent as it happens — open windows, menus,
+  panels, form values, scroll positions, language, anything the app shows.
+- Viewers' copies run no script at all; they only display what the presenter has, so they can't
+  drift out of sync. Anyone who joins, reloads or reconnects gets the current page right away.
+- `<canvas>` content (2D or WebGL/3D) is pixels rather than page structure, so each canvas is sent
+  as an image whenever it changes.
+- Not mirrored: hover effects, text selection, and the inside of `<iframe>`s within the deck.
 
 ## Presentations with images, JSON and other files
 - Drop the whole folder (or click **Choose the whole folder**). Relative links such as
-  `img/logo.png` or `data/info.json` keep working: every participant's browser serves the
-  folder's files locally (a service worker), so nothing has to be uploaded to a server.
+  `img/logo.png` or `data/info.json` keep working: the files are served locally in the browser
+  (a service worker), so nothing has to be uploaded to a server. Viewers receive only the files
+  the mirror needs (images, CSS, fonts…); whoever presents receives everything. Large files are
+  sent in pieces in the background without holding up the presentation.
 - The folder's `index.html` is shown; without one, its top-level HTML.
 - Only what a browser can use works: HTML, JS, CSS, JSON, images, fonts, audio, video, WASM…
   Desktop files such as `.dll` or `.exe` can't run in a browser.
@@ -35,6 +39,8 @@ A static page (GitHub Pages) for presenting an HTML deck to many people at once.
 - **Several presentations:** load more than one HTML (or add them later with **+ Add HTML**).
   They show as tabs (only the presenter and the host see them); everyone sees the tab the
   presenter opens. Drag tabs to reorder them.
+- When someone else starts presenting, the presentation starts fresh in their browser (its state
+  lived in the previous presenter's browser).
 - **Request to present:** an attendee clicks **✋ Request to present**; the host gets a card to
   **Let present** or **Decline**. The new presenter drives the slides and pointer, can add their own
   HTMLs and remove the ones they added, and can **Stop presenting** at any time.
@@ -55,8 +61,6 @@ A static page (GitHub Pages) for presenting an HTML deck to many people at once.
 
 ## HTML requirements
 - A single HTML file, or a folder (see above). Fonts and libraries from a CDN work too.
-- Slide changes are detected automatically in decks that use `.slide.active`, `section.present`
-  (reveal.js) or similar; for other decks the presenter's keystrokes are forwarded.
 
 ## Limitations
 - Some corporate networks block WebRTC without a TURN server; an attendee would then stay on
