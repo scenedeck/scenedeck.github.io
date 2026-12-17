@@ -28,6 +28,7 @@ button,input{font:inherit;color:inherit}
 #attList{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;min-width:0;padding:4px 0}
 #attList .none{color:var(--muted);font-style:italic;white-space:nowrap}
 #deckTitle{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+.grp:first-child{flex:none}
 .grp.att{flex:1 1 160px;min-width:140px}
 #attList{flex:1}
 @media (max-width:1200px){#deckTitle{display:none}}
@@ -47,9 +48,11 @@ button,input{font:inherit;color:inherit}
 
 /* ---------- stage ---------- */
 #stage{position:fixed;top:56px;left:0;right:0;bottom:0;background:#000}
+#box{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0}
 #deck{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
 #overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #stage.follow #overlay{pointer-events:auto;cursor:default}
+#stage.follow #box{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
 #stage:fullscreen{top:0}
 #wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:16px;background:var(--bg)}
 #ptr{position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;
@@ -106,8 +109,10 @@ button,input{font:inherit;color:inherit}
 </header>
 
 <main id="stage" hidden>
-  <iframe id="deck" allow="fullscreen; autoplay; clipboard-write" title="Presentación"></iframe>
-  <div id="overlay"><div id="ptr"></div></div>
+  <div id="box">
+    <iframe id="deck" allow="fullscreen; autoplay; clipboard-write" title="Presentación"></iframe>
+    <div id="overlay"><div id="ptr"></div></div>
+  </div>
   <div id="wait">Esperando la presentación…</div>
 </main>
 
@@ -221,22 +226,19 @@ function scrollState(){const d=doc();if(!d)return null;const s=d.scrollingElemen
 function applyScroll(st){const d=doc();if(!d||!st)return;const s=d.scrollingElement||d.documentElement;
   s.scrollLeft=st.sx*(s.scrollWidth-s.clientWidth);s.scrollTop=st.sy*(s.scrollHeight-s.clientHeight)}
 
-/* pointer geometry: element-relative so it lands on the same spot whatever the screen size */
-function ptrMsg(e){
-  const w=win(),el=e.target&&e.target.nodeType===1?e.target:null;
-  const m={t:'ptr',nx:e.clientX/w.innerWidth,ny:e.clientY/w.innerHeight};
-  if(el&&el!==doc().body&&el!==doc().documentElement){const r=el.getBoundingClientRect();
-    if(r.width>2&&r.height>2){m.p=pathOf(el);m.fx=(e.clientX-r.left)/r.width;m.fy=(e.clientY-r.top)/r.height}}
-  return m;
-}
-function ptrXY(m){
-  const el=m.p&&find(m.p);
-  if(el){const r=el.getBoundingClientRect();if(r.width>0&&r.height>0)return[r.left+m.fx*r.width,r.top+m.fy*r.height]}
-  return[m.nx*frame.clientWidth,m.ny*frame.clientHeight];
-}
-function showPtr(m){const[x,y]=ptrXY(m);ptr.style.transform=`translate(${x}px,${y}px)`;ptr.classList.add('on')}
+/* Attendees render the deck at the presenter's exact viewport size and scale it to fit,
+   so the layout is identical and the pointer is a plain fraction of that viewport:
+   purely a visual marker, never tied to (or moved by) the elements under it. */
+let boxK=1;
+function ptrMsg(e){const w=win();return{t:'ptr',nx:e.clientX/w.innerWidth,ny:e.clientY/w.innerHeight}}
+function ptrXY(m){return[m.nx*frame.clientWidth,m.ny*frame.clientHeight]}
+function showPtr(m){const[x,y]=ptrXY(m);ptr.style.transform=`translate(${x}px,${y}px) scale(${1/boxK})`;ptr.classList.add('on')}
 function hidePtr(){ptr.classList.remove('on')}
-function ripple(m){const[x,y]=ptrXY(m);const r=document.createElement('div');r.className='ripple';r.style.left=x+'px';r.style.top=y+'px';overlay.append(r);setTimeout(()=>r.remove(),650)}
+function ripple(m){const[x,y]=ptrXY(m);const r=document.createElement('div');r.className='ripple';const z=22/boxK;
+  Object.assign(r.style,{left:x+'px',top:y+'px',width:z+'px',height:z+'px',margin:(-z/2)+'px 0 0 '+(-z/2)+'px',borderWidth:(3/boxK)+'px'});
+  overlay.append(r);setTimeout(()=>r.remove(),650)}
+/* the deck's own saved settings (language, theme…) live in this origin's localStorage */
+function storageSnap(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('ld.'))o[k]=localStorage.getItem(k)}}catch(e){}return o}
 
 let onDeckLoad=()=>{};
 /* Inside an about:srcdoc frame, history.replaceState('#3') throws a SecurityError and
@@ -308,14 +310,15 @@ function presenter(){
   $('#copyLink').onclick=async()=>{try{await navigator.clipboard.writeText(link());toast('Link copiado')}catch(e){prompt('Copia este link:',link())}};
 
   // --- deck hooks
-  const state=()=>{const s=getIndex();return{t:'state',i:s.i,rv:s.rv,sc:scrollState()}};
+  const state=()=>{const s=getIndex(),w=win(),d=doc();
+    return{t:'state',i:s.i,rv:s.rv,sc:scrollState(),vw:w?w.innerWidth:0,vh:w?w.innerHeight:0,lg:d&&d.documentElement?d.documentElement.lang:''}};
   onDeckLoad=()=>{
     const d=doc();lastIdx=null;
     try{win().focus()}catch(e){}
     let q=null,raf=0;
     d.addEventListener('mousemove',e=>{if(!laser)return;q=e;if(!raf)raf=requestAnimationFrame(()=>{raf=0;const m=ptrMsg(q);showPtr(m);broadcast(m)})},true);
     d.documentElement.addEventListener('mouseleave',()=>{hidePtr();broadcast({t:'ptroff'})});
-    d.addEventListener('click',e=>{if(!e.isTrusted)return;const m=ptrMsg(e);m.t='click';broadcast(m);if(laser)ripple(m)},true);
+    d.addEventListener('click',e=>{if(!e.isTrusted)return;const m=ptrMsg(e);m.t='click';m.p=pathOf(e.target);broadcast(m);if(laser)ripple(m)},true);
     d.addEventListener('keydown',e=>{if(e.isTrusted)broadcast({t:'key',key:e.key,code:e.code})},true);
     let st=0;d.addEventListener('scroll',()=>{if(st)return;st=setTimeout(()=>{st=0;broadcast({t:'scroll',sc:scrollState()})},80)},true);
   };
@@ -326,7 +329,9 @@ function presenter(){
       e.preventDefault();press(e.key,e.code);broadcast({t:'key',key:e.key,code:e.code});try{win().focus()}catch(x){}}
   });
   // slide changes: poll (works for any deck) + heartbeat
-  setInterval(()=>{if(!deckReady)return;const s=getIndex();const k=JSON.stringify([s.i,s.rv]);if(k!==lastIdx){lastIdx=k;broadcast(state())}},200);
+  setInterval(()=>{if(!deckReady)return;const m=state();const k=JSON.stringify([m.i,m.rv,m.vw,m.vh,m.lg]);if(k!==lastIdx){lastIdx=k;broadcast(m)}},200);
+  let lastStore='';
+  setInterval(()=>{const s=JSON.stringify(storageSnap());if(s!==lastStore){lastStore=s;broadcast({t:'storage',s:JSON.parse(s)})}},1000);
   setInterval(()=>{if(deckReady)broadcast(state())},2000);
 
   // --- network
@@ -347,6 +352,7 @@ function presenter(){
         const prev=conns.get(c.peer);conns.set(c.peer,{conn:c,name:clean(d.name)||'Invitado',seen:Date.now()});
         if(!prev)toast(clean(d.name)+' se unió');
         c.send({t:'color',c:ptrColor});
+        c.send({t:'storage',s:storageSnap()});
         if(deckHtml)c.send({t:'deck',html:deckHtml});
         c.send(state());updRoster();
       });
@@ -384,12 +390,30 @@ function attendee(){
   overlay.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
   addEventListener('keydown',e=>{if(!e.target.closest('input'))e.preventDefault()});
 
+  let vw=0,vh=0,lgMiss=0,lastReload=0;
+  function fit(){
+    const box=$('#box');if(!vw||!vh){box.style.cssText='';boxK=1;return}
+    const W=stage.clientWidth,H=stage.clientHeight,k=Math.min(W/vw,H/vh);boxK=k;
+    box.style.width=vw+'px';box.style.height=vh+'px';
+    box.style.transform=`translate(${(W-vw*k)/2}px,${(H-vh*k)/2}px) scale(${k})`;
+  }
+  addEventListener('resize',fit);document.addEventListener('fullscreenchange',fit);
   function applyState(){
-    if(!target||!deckReady)return;
+    if(!target)return;
+    if(target.vw&&target.vh&&(target.vw!==vw||target.vh!==vh)){vw=target.vw;vh=target.vh;fit()}
+    if(!deckReady)return;
     const w=win();
     if(target.rv&&w.Reveal){try{const r=target.rv;w.Reveal.slide(r.h,r.v,r.f)}catch(e){}}
     else if(target.i>=0)gotoIndex(target.i);
     if(target.sc)applyScroll(target.sc);
+  }
+  function langCheck(){
+    if(!target||!deckReady)return;
+    // same language as the presenter: if it still differs after a few beats, reload with their saved settings
+    const d=doc();
+    if(target.lg&&d&&d.documentElement&&d.documentElement.lang!==target.lg){
+      if(++lgMiss>=3&&Date.now()-lastReload>10000&&deckHtml){lgMiss=0;lastReload=Date.now();loadDeck(deckHtml)}
+    }else lgMiss=0;
   }
   onDeckLoad=()=>{
     // decks often initialise on the next frame: retry until the slide index is readable
@@ -400,7 +424,8 @@ function attendee(){
     lastMsg=Date.now();if(!d||typeof d!=='object')return;
     switch(d.t){
       case 'deck':if(typeof d.html==='string')loadDeck(d.html);break;
-      case 'state':target=d;applyState();break;
+      case 'storage':if(d.s&&typeof d.s==='object')try{Object.keys(d.s).forEach(k=>{if(!k.startsWith('ld.')&&typeof d.s[k]==='string')localStorage.setItem(k,d.s[k])})}catch(e){}break;
+      case 'state':target=d;applyState();langCheck();break;
       case 'roster':presName=clean(d.pres);roster=(d.list||[]).map(a=>({id:a.id,name:clean(a.name)}));renderBar();break;
       case 'color':if(/^#[0-9a-f]{6}$/i.test(d.c))setPtrColor(d.c);break;
       case 'ptr':if(deckReady)showPtr(d);break;
