@@ -239,11 +239,19 @@ function hidePtr(){ptr.classList.remove('on')}
 function ripple(m){const[x,y]=ptrXY(m);const r=document.createElement('div');r.className='ripple';r.style.left=x+'px';r.style.top=y+'px';overlay.append(r);setTimeout(()=>r.remove(),650)}
 
 let onDeckLoad=()=>{};
+/* Inside an about:srcdoc frame, history.replaceState('#3') throws a SecurityError and
+   breaks decks that keep the slide number in the URL. Run before any deck script. */
+const SHIM='<script>(function(){var h=history;["replaceState","pushState"].forEach(function(k){var o=h[k];h[k]=function(){try{return o.apply(h,arguments)}catch(e){}}})})();<\/script>';
+function withShim(html){
+  if(/<head[^>]*>/i.test(html))return html.replace(/<head[^>]*>/i,m=>m+SHIM);
+  if(/<html[^>]*>/i.test(html))return html.replace(/<html[^>]*>/i,m=>m+SHIM);
+  return SHIM+html;
+}
 function loadDeck(html){
   deckHtml=html;deckTitle=titleOf(html);deckReady=false;
   $('#wait').hidden=true;hidePtr();
   frame.onload=()=>{deckReady=true;onDeckLoad()};
-  frame.srcdoc=html;renderBar();
+  frame.srcdoc=withShim(html);renderBar();
 }
 
 /* ======================================================= PRESENTER */
