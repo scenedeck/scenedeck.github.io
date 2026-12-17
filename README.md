@@ -5,9 +5,9 @@
 A static page (GitHub Pages) for presenting an HTML deck to many people at once.
 
 ## How to use it
-1. **Presenter:** open the page, enter your name, pick a pointer color and load your `.html`.
+1. **Host:** open the page, enter your name, pick a pointer color and load one or more `.html` files.
 2. Click **Copy link** and share it (`…/?room=xxxx`). Don't share the plain address: whoever opens
-   that becomes a presenter.
+   that becomes a host of a new room.
 3. **Attendees:** open the link, enter their name and join.
 4. The top bar shows who is presenting and who is connected; the presentation fills the rest.
 5. Everything the presenter does is mirrored for everyone: slide changes (keyboard, buttons, dots),
@@ -27,12 +27,12 @@ A static page (GitHub Pages) for presenting an HTML deck to many people at once.
 
 ## How it works
 - No server of its own: browsers connect directly (WebRTC) through [PeerJS](https://peerjs.com).
-  The presenter's tab is the host and sends the whole HTML to each attendee as they join.
+  The host's tab is the hub: it relays the presenter's actions and sends every HTML to each attendee as they join.
 - Attendees see an exact replica: the deck is rendered at the presenter's window size and scaled
   to fit their screen, so the layout and the pointer match.
 - The deck's saved settings (for example its language) are copied from the presenter.
 - The link stays the same in the same browser; "Generate a new link" creates another one.
-- If the presenter reloads, attendees reconnect on their own. Attendees who close the tab drop off
+- If the host reloads, attendees reconnect on their own. Attendees who close the tab drop off
   the list within seconds.
 
 ## HTML requirements
@@ -42,7 +42,6 @@ A static page (GitHub Pages) for presenting an HTML deck to many people at once.
   (reveal.js) or similar; for other decks the presenter's keystrokes are forwarded.
 
 ## Limitations
-- The presenter must keep the page open for the whole session.
 - Some corporate networks block WebRTC without a TURN server; an attendee would then stay on
   "Waiting for presenter…".
 - The HTML runs inside the page for everyone: only load, or let people present, content you trust.
