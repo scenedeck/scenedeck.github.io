@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Scenario · Presentación en vivo</title>
+<title>SceneDeck · Live presentations</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
 :root{--bg:#0b1220;--panel:#111a2e;--line:rgba(255,255,255,.09);--ink:#e8eefc;--muted:#8d9bba;--acc:#EC6B1E;--ok:#1fae5b;--warn:#f0b429;--err:#e5484d;--ptr:#ff3b6b}
@@ -94,51 +94,51 @@ button,input{font:inherit;color:inherit}
 <body>
 
 <header id="bar" hidden>
-  <div class="grp"><span class="lbl">Presenta</span><span id="presWrap"></span></div>
+  <div class="grp"><span class="lbl">Presenter</span><span id="presWrap"></span></div>
   <div class="sep"></div>
-  <div class="grp att"><span class="lbl">Asistentes<em id="attCount">0</em></span><div id="attList"></div></div>
+  <div class="grp att"><span class="lbl">Attendees<em id="attCount">0</em></span><div id="attList"></div></div>
   <span id="deckTitle"></span>
   <div class="tools">
-    <span hidden class="presOnly colorpick" title="Color del puntero"><input type="color" id="ptrColor"><span class="small">Puntero</span></span>
-    <button hidden class="presOnly btn" id="laserBtn" title="Mostrar u ocultar tu puntero a los asistentes">Puntero ON</button>
-    <button hidden class="presOnly btn" id="changeDeck">Cambiar HTML</button>
-    <button hidden class="presOnly btn pri" id="copyLink">Copiar link</button>
-    <button class="btn" id="fsBtn" title="Pantalla completa">⛶</button>
-    <span id="status" class="status">Conectando…</span>
+    <span hidden class="presOnly colorpick" title="Pointer color"><input type="color" id="ptrColor"><span class="small">Pointer</span></span>
+    <button hidden class="presOnly btn" id="laserBtn" title="Show or hide your pointer to attendees">Pointer ON</button>
+    <button hidden class="presOnly btn" id="changeDeck">Change HTML</button>
+    <button hidden class="presOnly btn pri" id="copyLink">Copy link</button>
+    <button class="btn" id="fsBtn" title="Full screen">⛶</button>
+    <span id="status" class="status">Connecting…</span>
   </div>
 </header>
 
 <main id="stage" hidden>
   <div id="box">
-    <iframe id="deck" allow="fullscreen; autoplay; clipboard-write" title="Presentación"></iframe>
+    <iframe id="deck" allow="fullscreen; autoplay; clipboard-write" title="Presentation"></iframe>
     <div id="overlay"><div id="ptr"></div></div>
   </div>
-  <div id="wait">Esperando la presentación…</div>
+  <div id="wait">Waiting for the presentation…</div>
 </main>
 
 <section id="gate">
   <!-- presenter -->
   <form class="card" id="presForm" hidden autocomplete="off">
-    <h1>Presentar en vivo</h1>
-    <p class="sub">Carga tu presentación HTML, comparte el link y todos verán lo que tú ves: slides y puntero.</p>
-    <div class="field"><label for="pName">Tu nombre</label><input type="text" id="pName" maxlength="30" required></div>
-    <div class="field"><label>Color de tu puntero</label>
+    <h1>Present live</h1>
+    <p class="sub">Load your HTML presentation, share the link, and everyone sees what you see: slides and pointer.</p>
+    <div class="field"><label for="pName">Your name</label><input type="text" id="pName" maxlength="30" required></div>
+    <div class="field"><label>Your pointer color</label>
       <div class="swatches" id="swatches"></div></div>
-    <div class="field"><label>Presentación (.html)</label>
-      <div id="drop"><b>Arrastra tu HTML aquí</b> o haz clic para elegir<div class="small" id="dropInfo" style="margin-top:6px"></div></div>
+    <div class="field"><label>Presentation (.html)</label>
+      <div id="drop"><b>Drop your HTML here</b> or click to choose<div class="small" id="dropInfo" style="margin-top:6px"></div></div>
       <input type="file" id="file" accept=".html,.htm,text/html" hidden>
-      <div class="small" style="margin-top:8px">o desde un link: <input type="url" id="deckUrl" placeholder="https://…/presentacion.html" style="margin-top:6px;width:100%;background:#0b1325;border:1px solid var(--line);border-radius:9px;padding:8px 10px;outline:none"></div>
+      <div class="small" style="margin-top:8px">or from a link: <input type="url" id="deckUrl" placeholder="https://…/presentation.html" style="margin-top:6px;width:100%;background:#0b1325;border:1px solid var(--line);border-radius:9px;padding:8px 10px;outline:none"></div>
     </div>
     <div class="err" id="pErr" hidden></div>
-    <button class="btn pri" type="submit">Iniciar presentación</button>
-    <div class="small" style="margin-top:12px;text-align:center">Tu link se mantiene igual en este navegador. <button type="button" class="linkbtn" id="newRoom">Generar link nuevo</button></div>
+    <button class="btn pri" type="submit">Start presenting</button>
+    <div class="small" style="margin-top:12px;text-align:center">Your link stays the same in this browser. <button type="button" class="linkbtn" id="newRoom">Generate a new link</button></div>
   </form>
   <!-- attendee -->
   <form class="card" id="attForm" hidden autocomplete="off">
-    <h1>Unirte a la presentación</h1>
-    <p class="sub">Escribe tu nombre para entrar. La presentación avanzará sola conforme el presentador la mueva.</p>
-    <div class="field"><label for="aName">Tu nombre</label><input type="text" id="aName" maxlength="30" required></div>
-    <button class="btn pri" type="submit">Entrar</button>
+    <h1>Join the presentation</h1>
+    <p class="sub">Enter your name to join. The presentation will follow along as the presenter moves through it.</p>
+    <div class="field"><label for="aName">Your name</label><input type="text" id="aName" maxlength="30" required></div>
+    <button class="btn pri" type="submit">Join</button>
   </form>
 </section>
 
@@ -151,7 +151,7 @@ const $=s=>document.querySelector(s);
 const qs=new URLSearchParams(location.search);
 const ROOM=(qs.get('room')||'').replace(/[^a-zA-Z0-9]/g,'');
 const PRES=!ROOM;
-const PREFIX='livedeck-mw-';
+const PREFIX='scenedeck-';
 const COLORS=['#ff3b6b','#ff8a1e','#ffe14d','#2ee67a','#2ec5ff','#8b5cff','#ffffff'];
 const store={get:k=>{try{return localStorage.getItem('ld.'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('ld.'+k,v);return true}catch(e){return false}}};
 
@@ -172,12 +172,12 @@ function titleOf(html){const m=html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);co
 function chip(name,{pres=false,me=false}={}){
   const el=document.createElement('span');el.className='chip'+(pres?' pres':'')+(me?' me':'');
   const av=document.createElement('span');av.className='av';av.textContent=initials(name);av.style.background=`hsl(${hue(name)} 55% 42%)`;
-  const b=document.createElement('b');b.textContent=name+(me?' (tú)':'');el.title=name;el.append(av,b);return el}
+  const b=document.createElement('b');b.textContent=name+(me?' (you)':'');el.title=name;el.append(av,b);return el}
 
 function renderBar(){
   $('#presWrap').replaceChildren(chip(presName||'—',{pres:true,me:PRES}));
   const list=$('#attList');list.innerHTML='';
-  if(!roster.length){const n=document.createElement('span');n.className='none';n.textContent=PRES?'Nadie se ha unido aún':'—';list.append(n)}
+  if(!roster.length){const n=document.createElement('span');n.className='none';n.textContent=PRES?'No one has joined yet':'—';list.append(n)}
   roster.forEach(a=>list.append(chip(a.name,{me:!PRES&&peer&&a.id===peer.id})));
   $('#attCount').textContent=roster.length;
   $('#deckTitle').textContent=deckTitle;
@@ -268,13 +268,13 @@ function presenter(){
   const sw=$('#swatches');
   COLORS.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='sw';b.style.setProperty('--c',c);b.title=c;
     b.onclick=()=>{setPtrColor(c);store.set('color',c);[...sw.children].forEach(x=>x.classList.toggle('sel',x===b))};sw.append(b)});
-  const custom=document.createElement('input');custom.type='color';custom.className='sw';custom.style.cssText='padding:0;width:26px;height:26px';custom.title='Otro color';
+  const custom=document.createElement('input');custom.type='color';custom.className='sw';custom.style.cssText='padding:0;width:26px;height:26px';custom.title='Custom color';
   custom.oninput=()=>{setPtrColor(custom.value);store.set('color',custom.value);[...sw.children].forEach(x=>x.classList&&x.classList.remove('sel'))};sw.append(custom);
   setPtrColor(ptrColor);[...sw.children].forEach(x=>x.style&&x.style.getPropertyValue('--c')===ptrColor&&x.classList.add('sel'));
 
   let pending=store.get('html');
   const info=$('#dropInfo');
-  if(pending)info.textContent='Último: '+(titleOf(pending)||'presentación')+' — se usará si no eliges otro';
+  if(pending)info.textContent='Last used: '+(titleOf(pending)||'presentation')+' — used unless you choose another';
   const readFile=f=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsText(f)});
   const pick=$('#file'),drop=$('#drop');
   drop.onclick=()=>pick.click();
@@ -282,15 +282,15 @@ function presenter(){
   drop.ondragleave=()=>drop.classList.remove('over');
   drop.ondrop=async e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f){pending=await readFile(f);info.textContent='✓ '+f.name}};
   pick.onchange=async()=>{const f=pick.files[0];if(!f)return;const h=await readFile(f);pick.value='';
-    if(!$('#gate').hidden){pending=h;info.textContent='✓ '+f.name}else{useDeck(h);toast('Presentación actualizada para todos')}};
-  $('#newRoom').onclick=()=>{roomId=rid();store.set('room',roomId);toast('Se generará un link nuevo')};
+    if(!$('#gate').hidden){pending=h;info.textContent='✓ '+f.name}else{useDeck(h);toast('Presentation updated for everyone')}};
+  $('#newRoom').onclick=()=>{roomId=rid();store.set('room',roomId);toast('A new link will be generated')};
 
   $('#presForm').onsubmit=async e=>{
     e.preventDefault();const err=$('#pErr');err.hidden=true;
     myName=clean($('#pName').value);if(!myName)return;
     const url=$('#deckUrl').value.trim();
-    if(url){try{const r=await fetch(url);if(!r.ok)throw 0;pending=await r.text()}catch(x){err.textContent='No se pudo descargar ese link (revisa que permita CORS). Mejor sube el archivo.';err.hidden=false;return}}
-    if(!pending){err.textContent='Elige un archivo HTML.';err.hidden=false;return}
+    if(url){try{const r=await fetch(url);if(!r.ok)throw 0;pending=await r.text()}catch(x){err.textContent='Could not download that link (it must allow CORS). Upload the file instead.';err.hidden=false;return}}
+    if(!pending){err.textContent='Choose an HTML file.';err.hidden=false;return}
     store.set('name',myName);presName=myName;
     $('#gate').hidden=true;$('#bar').hidden=false;stage.hidden=false;
     useDeck(pending);openPeer();
@@ -305,9 +305,9 @@ function presenter(){
   document.querySelectorAll('.presOnly').forEach(e=>e.hidden=false);
   $('#ptrColor').value=ptrColor;
   $('#ptrColor').oninput=e=>{setPtrColor(e.target.value);store.set('color',ptrColor);broadcast({t:'color',c:ptrColor})};
-  $('#laserBtn').onclick=e=>{laser=!laser;e.target.textContent='Puntero '+(laser?'ON':'OFF');e.target.classList.toggle('off',!laser);if(!laser){hidePtr();broadcast({t:'ptroff'})}};
+  $('#laserBtn').onclick=e=>{laser=!laser;e.target.textContent='Pointer '+(laser?'ON':'OFF');e.target.classList.toggle('off',!laser);if(!laser){hidePtr();broadcast({t:'ptroff'})}};
   $('#changeDeck').onclick=()=>pick.click();
-  $('#copyLink').onclick=async()=>{try{await navigator.clipboard.writeText(link());toast('Link copiado')}catch(e){prompt('Copia este link:',link())}};
+  $('#copyLink').onclick=async()=>{try{await navigator.clipboard.writeText(link());toast('Link copied')}catch(e){prompt('Copy this link:',link())}};
 
   // --- deck hooks
   const state=()=>{const s=getIndex(),w=win(),d=doc();
@@ -339,18 +339,18 @@ function presenter(){
   function updRoster(){roster=[...conns.values()].filter(c=>c.name).map(c=>({id:c.conn.peer,name:c.name}));renderBar();
     broadcast({t:'roster',pres:presName,list:roster})}
   function openPeer(){
-    setStatus('Conectando…','warn');
+    setStatus('Connecting…','warn');
     peer=new Peer(PREFIX+roomId,{debug:1});
-    peer.on('open',()=>setStatus('En vivo','ok'));
+    peer.on('open',()=>setStatus('Live','ok'));
     peer.on('connection',c=>{
-      const bye=()=>{const x=conns.get(c.peer);if(x&&x.conn===c){conns.delete(c.peer);updRoster();toast(x.name+' salió');try{c.close()}catch(e){}}};
+      const bye=()=>{const x=conns.get(c.peer);if(x&&x.conn===c){conns.delete(c.peer);updRoster();toast(x.name+' left');try{c.close()}catch(e){}}};
       c.on('data',d=>{
         if(!d)return;
         const x=conns.get(c.peer);if(x&&x.conn===c)x.seen=Date.now();
         if(d.t==='bye'){bye();return}
         if(d.t!=='hello')return;
-        const prev=conns.get(c.peer);conns.set(c.peer,{conn:c,name:clean(d.name)||'Invitado',seen:Date.now()});
-        if(!prev)toast(clean(d.name)+' se unió');
+        const prev=conns.get(c.peer);conns.set(c.peer,{conn:c,name:clean(d.name)||'Guest',seen:Date.now()});
+        if(!prev)toast(clean(d.name)+' joined');
         c.send({t:'color',c:ptrColor});
         c.send({t:'storage',s:storageSnap()});
         if(deckHtml)c.send({t:'deck',html:deckHtml});
@@ -361,16 +361,16 @@ function presenter(){
       const pc=c.peerConnection;
       if(pc)pc.addEventListener('iceconnectionstatechange',()=>{if(['failed','closed'].includes(pc.iceConnectionState))bye()});
     });
-    peer.on('disconnected',()=>{setStatus('Reconectando…','warn');setTimeout(()=>{if(!peer.destroyed)peer.reconnect()},1500)});
+    peer.on('disconnected',()=>{setStatus('Reconnecting…','warn');setTimeout(()=>{if(!peer.destroyed)peer.reconnect()},1500)});
     peer.on('error',e=>{
-      if(e.type==='unavailable-id'){setStatus('Recuperando sala…','warn');peer.destroy();setTimeout(openPeer,3000)}
-      else if(['network','server-error','socket-error','socket-closed'].includes(e.type))setStatus('Sin conexión','err');
+      if(e.type==='unavailable-id'){setStatus('Recovering room…','warn');peer.destroy();setTimeout(openPeer,3000)}
+      else if(['network','server-error','socket-error','socket-closed'].includes(e.type))setStatus('Offline','err');
       else console.warn('peer',e.type,e);
     });
   }
   // drop attendees that stopped sending their heartbeat (every 3 s) or whose link is gone
   setInterval(()=>{let gone=[];conns.forEach((c,id)=>{if(!c.conn.open||Date.now()-c.seen>15000){conns.delete(id);gone.push(c.name);try{c.conn.close()}catch(e){}}});
-    if(gone.length){updRoster();toast(gone.join(', ')+(gone.length>1?' salieron':' salió'))}},2000);
+    if(gone.length){updRoster();toast(gone.join(', ')+' left')}},2000);
   renderBar();
 }
 
@@ -440,24 +440,24 @@ function attendee(){
     clearTimeout(retryT);
     try{conn&&conn.close()}catch(e){}
     const c=peer.connect(PREFIX+ROOM,{reliable:true});conn=c;
-    c.on('open',()=>{lastMsg=Date.now();setStatus('Conectado','ok');c.send({t:'hello',name:myName})});
+    c.on('open',()=>{lastMsg=Date.now();setStatus('Connected','ok');c.send({t:'hello',name:myName})});
     c.on('data',d=>{if(c===conn)onData(d)});
-    c.on('close',()=>{if(c===conn){setStatus('Reconectando…','warn');retry()}});
+    c.on('close',()=>{if(c===conn){setStatus('Reconnecting…','warn');retry()}});
     c.on('error',()=>{if(c===conn)retry()});
   }
   function retry(){clearTimeout(retryT);retryT=setTimeout(()=>{if(peer.destroyed)return;if(peer.disconnected)peer.reconnect();else connect()},3000)}
   function start(){
-    setStatus('Conectando…','warn');
+    setStatus('Connecting…','warn');
     peer=new Peer({debug:1});
     peer.on('open',connect);
-    peer.on('disconnected',()=>{setStatus('Reconectando…','warn');retry()});
+    peer.on('disconnected',()=>{setStatus('Reconnecting…','warn');retry()});
     peer.on('error',e=>{
-      if(e.type==='peer-unavailable'){setStatus('Esperando al presentador…','warn');$('#wait').textContent='Esperando a que el presentador se conecte…';retry()}
-      else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){setStatus('Sin conexión','err');retry()}
+      if(e.type==='peer-unavailable'){setStatus('Waiting for presenter…','warn');$('#wait').textContent='Waiting for the presenter to connect…';retry()}
+      else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){setStatus('Offline','err');retry()}
       else console.warn('peer',e.type,e);
     });
     // heartbeat watchdog: presenter sends state every 2 s
-    setInterval(()=>{if(conn&&conn.open&&Date.now()-lastMsg>9000){setStatus('Reconectando…','warn');connect()}},2000);
+    setInterval(()=>{if(conn&&conn.open&&Date.now()-lastMsg>9000){setStatus('Reconnecting…','warn');connect()}},2000);
     // our own heartbeat, so the presenter notices if this tab disappears
     setInterval(()=>{if(conn&&conn.open)try{conn.send({t:'ping'})}catch(e){}},3000);
     addEventListener('pagehide',()=>{try{if(conn&&conn.open)conn.send({t:'bye'})}catch(e){}});
@@ -467,7 +467,7 @@ function attendee(){
 /* ---------- shared ---------- */
 $('#fsBtn').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else stage.requestFullscreen?.()};
 addEventListener('resize',hidePtr);
-if(typeof Peer==='undefined'){document.body.innerHTML='<p style="padding:40px">No se pudo cargar PeerJS (revisa tu conexión o bloqueadores).</p>'}
+if(typeof Peer==='undefined'){document.body.innerHTML='<p style="padding:40px">Could not load PeerJS (check your connection or content blockers).</p>'}
 else if(PRES)presenter();else attendee();
 })();
 </script>

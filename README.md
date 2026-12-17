@@ -1,29 +1,36 @@
-# Scenario — presentación en vivo
+# SceneDeck — live presentations
 
-Página estática (GitHub Pages) para presentar un HTML a varias personas al mismo tiempo.
+**https://scenedeck.github.io**
 
-## Cómo se usa
-1. **Presentador:** abre la página, pon tu nombre, elige el color del puntero y carga tu `.html`.
-2. Da clic en **Copiar link** y compártelo (`…/?room=xxxx`).
-3. **Asistentes:** abren el link, escriben su nombre y entran.
-4. Arriba se ve quién presenta y quién está conectado; abajo, la presentación.
-5. Lo que haga el presentador se replica en todos: cambio de slide (teclado, botones, puntos),
-   clics, scroll y el puntero como un círculo con glow del color elegido.
+A static page (GitHub Pages) for presenting an HTML deck to many people at once.
 
-## Cómo funciona
-- Sin servidor propio: conexión directa navegador a navegador (WebRTC) con [PeerJS](https://peerjs.com).
-  El presentador es el "anfitrión" y envía el HTML completo a cada asistente al entrar.
-- El link es el mismo cada vez en el mismo navegador; "Generar link nuevo" crea otro.
-- Si el presentador recarga, los asistentes se reconectan solos.
+## How to use it
+1. **Presenter:** open the page, enter your name, pick a pointer color and load your `.html`.
+2. Click **Copy link** and share it (`…/?room=xxxx`). Don't share the plain address: whoever opens
+   that becomes a presenter.
+3. **Attendees:** open the link, enter their name and join.
+4. The top bar shows who is presenting and who is connected; the presentation fills the rest.
+5. Everything the presenter does is mirrored for everyone: slide changes (keyboard, buttons, dots),
+   clicks, scrolling, language, and the pointer as a glowing circle in the chosen color.
 
-## Requisitos del HTML
-- Un solo archivo (CSS/JS dentro, o fuentes y librerías desde CDN). Las rutas relativas a
-  imágenes u otros archivos no se cargan: incrústalas en base64.
-- El cambio de slide se detecta solo en decks con `.slide.active`, `section.present` (reveal.js)
-  o similares; en otros se reenvían las teclas del presentador.
+## How it works
+- No server of its own: browsers connect directly (WebRTC) through [PeerJS](https://peerjs.com).
+  The presenter's tab is the host and sends the whole HTML to each attendee as they join.
+- Attendees see an exact replica: the deck is rendered at the presenter's window size and scaled
+  to fit their screen, so the layout and the pointer match.
+- The deck's saved settings (for example its language) are copied from the presenter.
+- The link stays the same in the same browser; "Generate a new link" creates another one.
+- If the presenter reloads, attendees reconnect on their own. Attendees who close the tab drop off
+  the list within seconds.
 
-## Limitaciones
-- El presentador debe tener la página abierta todo el tiempo (si la cierra, se acaba la sesión).
-- Algunas redes corporativas bloquean WebRTC sin servidor TURN; en ese caso un asistente se
-  queda en "Esperando al presentador…".
-- El HTML corre dentro de la página: carga solo presentaciones de confianza.
+## HTML requirements
+- A single file (inline CSS/JS, or fonts and libraries from a CDN). Relative paths to images or
+  other files won't load: embed them as base64.
+- Slide changes are detected automatically in decks that use `.slide.active`, `section.present`
+  (reveal.js) or similar; for other decks the presenter's keystrokes are forwarded.
+
+## Limitations
+- The presenter must keep the page open for the whole session.
+- Some corporate networks block WebRTC without a TURN server; an attendee would then stay on
+  "Waiting for presenter…".
+- The HTML runs inside the page: only load presentations you trust.
